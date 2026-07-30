@@ -55,7 +55,7 @@ struct ContentView: View {
                     .offset(x: -CGFloat(currentPage) * width + dragX)
                     .frame(width: width, alignment: .leading)
 
-                    bottomBar(pageCount: pageCount)
+                    bottomBar(pageCount: pageCount, screenWidth: width)
                 }
 
                 if showTour {
@@ -79,9 +79,14 @@ struct ContentView: View {
 
     /// Fixed bottom bar: page dots centered, "?" tour button bottom-left.
     /// Stays put while the pages slide.
-    private func bottomBar(pageCount: Int) -> some View {
+    private func bottomBar(pageCount: Int, screenWidth: CGFloat) -> some View {
         ZStack {
-            PageDots(currentPage: currentPage, pageCount: pageCount)
+            PageDots(
+                currentPage: currentPage,
+                dragX: dragX,
+                pageCount: pageCount,
+                screenWidth: screenWidth
+            )
 
             HStack {
                 Button {

@@ -46,6 +46,7 @@ struct TimerPageView: View {
 
     // Direct time entry (hold the pill).
     @State private var isEditingTime = false
+    @State private var timeEntryExpanded = false
     @State private var timeEntryText = ""
     @State private var holdTriggered = false
     @State private var holdTask: Task<Void, Never>? = nil
@@ -174,6 +175,7 @@ struct TimerPageView: View {
         GeometryReader { geo in
             let height = geo.size.height
             let fieldWidth = geo.size.width
+            let fieldFrame = geo.frame(in: .global)
             let fraction = timerFraction(timer, pullFraction: pulling ? pullFraction : 0)
             let top = pillTopOffset(fraction: fraction, height: height)
 
@@ -223,7 +225,7 @@ struct TimerPageView: View {
                 .clipShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
                 .offset(y: -deleteReveal * 130)
-                .gesture(fieldGesture(fieldWidth: fieldWidth, height: height))
+                .gesture(fieldGesture(fieldWidth: fieldWidth, height: height, fieldFrame: fieldFrame))
                 .animation(pillAnimation, value: fraction)
                 .animation(pillAnimation, value: demoOffset)
                 .animation(.easeInOut(duration: 0.55), value: timer.mode)
@@ -235,7 +237,7 @@ struct TimerPageView: View {
 
     private var fieldGradient: some View {
         Group {
-            if timer.mode == .set && lift > 0 {
+            if (timer.mode == .set || timer.mode == .done) && lift > 0 {
                 Field.lifting(accent: accent, lift: lift)
             } else {
                 switch timer.mode {
@@ -249,19 +251,25 @@ struct TimerPageView: View {
     }
 
     private var pill: some View {
-        Group {
+        ZStack {
+            Text(pillText)
+                .foregroundStyle(pillTextColor)
+                .opacity(timeEntryExpanded ? 0 : 1)
+                .scaleEffect(timeEntryExpanded ? 0.96 : 1)
+
             if isEditingTime {
                 timeEntryContent
-            } else {
-                Text(timer.timeText)
-                    .foregroundStyle(pillTextColor)
+                    .opacity(timeEntryExpanded ? 1 : 0)
+                    .scaleEffect(timeEntryExpanded ? 1 : 0.96)
             }
         }
         .font(AppFont.sans(46, .medium))
         .monospacedDigit()
         .tracking(-1.4)
-        .padding(.vertical, 16)
         .padding(.horizontal, 26)
+        .frame(width: timeEntryExpanded ? 238 : 190, height: 92)
+        .clipped()
+        .animation(.spring(response: 0.3, dampingFraction: 0.86), value: timeEntryExpanded)
         .background(.black, in: RoundedRectangle(cornerRadius: Field.pillCornerRadius))
         .shadow(color: .black.opacity(0.35), radius: 15, x: 0, y: 10)
         .frame(maxWidth: .infinity)
@@ -270,21 +278,44 @@ struct TimerPageView: View {
     /// Hold-to-type: the pill becomes a minute field with quick-add
     /// buttons riding above the keyboard.
     private var timeEntryContent: some View {
-        HStack(spacing: 0) {
-            // Opens empty; the current value sits underneath as placeholder,
-            // so typing replaces it — no backspacing needed.
-            TextField(timer.totalSeconds > 0 ? "\(timer.totalSeconds / 60)" : "0", text: $timeEntryText)
-                .minuteKeypad()
-                .focused($timeEntryFocused)
-                .foregroundStyle(.white)
-                .fixedSize()
-                .onChange(of: timeEntryText) { _, text in
-                    let digits = String(text.filter(\.isNumber).prefix(2))
-                    if digits != text { timeEntryText = digits }
-                }
-            Text(":00")
-                .foregroundStyle(.white.opacity(0.4))
+        HStack(spacing: 10) {
+            HStack(spacing: 0) {
+                // Opens empty; the current value sits underneath as placeholder,
+                // so typing replaces it — no backspacing needed.
+                TextField(timer.totalSeconds > 0 ? "\(timer.totalSeconds / 60)" : "0", text: $timeEntryText)
+                    .minuteKeypad()
+                    .focused($timeEntryFocused)
+                    .foregroundStyle(.white)
+                    .fixedSize()
+                    .onChange(of: timeEntryText) { _, text in
+                        let digits = String(text.filter(\.isNumber).prefix(2))
+                        if digits != text { timeEntryText = digits }
+                    }
+                Text(":00")
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+
+            Button(action: commitTimeEntry) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.plain)
+            .opacity(isEditingTime ? 1 : 0)
+            .scaleEffect(isEditingTime ? 1 : 0.82)
+            .animation(.easeInOut(duration: 0.18), value: isEditingTime)
+            .accessibilityLabel("Set timer length")
         }
+    }
+
+    private var pillText: String {
+        if timer.mode == .done, pulling, timer.totalSeconds > 0 {
+            let minutes = timer.totalSeconds / 60
+            let seconds = timer.totalSeconds % 60
+            return "\(minutes):" + String(format: "%02d", seconds)
+        }
+        return timer.timeText
     }
 
     private var pillTextColor: Color {
@@ -309,14 +340,23 @@ struct TimerPageView: View {
     // MARK: - Hint
 
     private var hint: some View {
-        Text(hintText)
-            .font(AppFont.sans(13, .medium))
-            .tracking(0.25)
-            .foregroundStyle(Field.hintText)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .padding(.horizontal, 24)
+        HStack(spacing: 5) {
+            if isEditingTime {
+                Text("hit")
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("to set")
+            } else {
+                Text(hintText)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .font(AppFont.sans(13, .medium))
+        .tracking(0.25)
+        .foregroundStyle(Field.hintText)
+        .frame(maxWidth: .infinity)
+        .frame(height: 38)
+        .padding(.horizontal, 24)
     }
 
     private var hintText: String {
@@ -345,19 +385,23 @@ struct TimerPageView: View {
 
     // MARK: - Unified gesture
 
-    private func fieldGesture(fieldWidth: CGFloat, height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+    private func fieldGesture(fieldWidth: CGFloat, height: CGFloat, fieldFrame: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { value in
                 // While armed for deletion or typing a time, the card only
                 // listens for the dismissing touch — no other gestures.
                 if deleteArmed || isEditingTime { return }
                 if gestureStart == nil {
-                    gestureStart = value.startLocation
+                    let localStart = CGPoint(
+                        x: value.startLocation.x - fieldFrame.minX,
+                        y: value.startLocation.y - fieldFrame.minY
+                    )
+                    gestureStart = localStart
                     gestureStartTime = .now
                     axis = nil
-                    if hitTestPill(value.startLocation, fieldWidth: fieldWidth, height: height) {
+                    if hitTestPill(localStart, fieldWidth: fieldWidth, height: height) {
                         target = .pill
-                    } else if value.startLocation.y > height - 30, timer.mode != .running, store.timers.count > 1 {
+                    } else if localStart.y > height - 30, timer.mode != .running, store.timers.count > 1 {
                         target = .bottomEdge
                     } else {
                         target = .field
@@ -402,7 +446,7 @@ struct TimerPageView: View {
                 if target == .bottomEdge, dy < 0 {
                     // Card lifts off the trash button, 1:1 with the finger.
                     deleteReveal = min(1, Double(-dy) / 130)
-                } else if target == .pill, timer.mode == .set, dy < 0 {
+                } else if target == .pill, (timer.mode == .set || timer.mode == .done), dy < 0 {
                     applyPillDrag(dy: dy, height: height)
                 } else {
                     if pulling { pulling = false; pullFraction = 0 }
@@ -472,7 +516,12 @@ struct TimerPageView: View {
                     if shouldStart {
                         pullFraction = 1
                         lift = 1
+                        doneFill = 0
                         commitStart()
+                    } else if timer.mode == .done {
+                        withAnimation(.easeInOut(duration: 0.28)) {
+                            doneFill = 1
+                        }
                     }
                     pulling = false
                     pullFraction = 0
@@ -508,6 +557,10 @@ struct TimerPageView: View {
                 pullFraction = min(1, raw)
                 lift = pullFraction // the field tints as the pill climbs
             }
+            if timer.mode == .done {
+                completionFlash = false
+                doneFill = 1 - pullFraction
+            }
         } else {
             // Nothing to start yet — heavy resistance, clearly not going anywhere.
             pullFraction = min(0.06, raw * 0.12)
@@ -524,7 +577,7 @@ struct TimerPageView: View {
     }
 
     private func hitTestPill(_ point: CGPoint, fieldWidth: CGFloat, height: CGFloat) -> Bool {
-        guard timer.mode == .set else { return false }
+        guard timer.mode == .set || timer.mode == .done else { return false }
         let top = pillTopOffset(fraction: 0, height: height) // pill rests on the floor while setting
         let inX = abs(point.x - fieldWidth / 2) < 100
         let inY = point.y > top - 14 && point.y < top + 90
@@ -587,9 +640,16 @@ struct TimerPageView: View {
         guard gestureStart != nil, axis == nil, target == .pill,
               timer.mode == .set, !isEditingTime else { return }
         holdTriggered = true
-        isEditingTime = true
         timeEntryText = "" // empty start: typing replaces, caret can't strand
-        timeEntryFocused = true
+        isEditingTime = true
+        timeEntryExpanded = false
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+            timeEntryExpanded = true
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            await MainActor.run { timeEntryFocused = true }
+        }
         Haptics.impact(.medium)
     }
 
@@ -602,9 +662,19 @@ struct TimerPageView: View {
 
     private func commitTimeEntry() {
         let minutes = Int(timeEntryText) ?? (timer.totalSeconds / 60)
-        store.setDuration(index, minutes: minutes)
-        isEditingTime = false
         timeEntryFocused = false
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+            timeEntryExpanded = false
+        }
+        store.setDuration(index, minutes: minutes)
+        Task {
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            await MainActor.run {
+                if !timeEntryExpanded {
+                    isEditingTime = false
+                }
+            }
+        }
     }
 
     // MARK: - Horizontal paging
@@ -624,7 +694,7 @@ struct TimerPageView: View {
     }
 
     private func endHorizontal(dx: CGFloat) {
-        let threshold = screenWidth * 0.22
+        let threshold = screenWidth * 0.18
         var page = currentPage
         if dx < -threshold { page = min(pageCount - 1, currentPage + 1) }
         else if dx > threshold { page = max(0, currentPage - 1) }
@@ -779,7 +849,7 @@ struct AddTimerPage: View {
     }
 
     private var gesture: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { value in
                 if axis == nil, hypot(value.translation.width, value.translation.height) > 10 {
                     // Same biased lock as the timer pages: horizontal needs
@@ -806,7 +876,7 @@ struct AddTimerPage: View {
                     onAdd()
                     return
                 }
-                if endedAxis == .horizontal, dx > screenWidth * 0.22 {
+                if endedAxis == .horizontal, dx > screenWidth * 0.18 {
                     settle(max(0, currentPage - 1))
                 } else {
                     settle(currentPage)
@@ -819,22 +889,47 @@ struct AddTimerPage: View {
 
 struct PageDots: View {
     let currentPage: Int
+    let dragX: CGFloat
     let pageCount: Int
+    let screenWidth: CGFloat
+
+    private let dotSize: CGFloat = 7
+    private let spacing: CGFloat = 9
 
     var body: some View {
-        HStack(spacing: 9) {
-            ForEach(0..<pageCount, id: \.self) { k in
-                Circle()
-                    .fill(color(for: k))
-                    .frame(width: 7, height: 7)
+        ZStack(alignment: .leading) {
+            HStack(spacing: spacing) {
+                ForEach(0..<pageCount, id: \.self) { k in
+                    if k == pageCount - 1 {
+                        Image(systemName: "plus")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(Field.ink.opacity(0.16))
+                            .frame(width: dotSize, height: dotSize)
+                    } else {
+                        Circle()
+                            .fill(Field.ink.opacity(0.18))
+                            .frame(width: dotSize, height: dotSize)
+                    }
+                }
             }
+
+            Circle()
+                .fill(Field.ink)
+                .frame(width: dotSize, height: dotSize)
+                .offset(x: activeOffset)
         }
-        .animation(.easeInOut(duration: 0.25), value: currentPage)
+        .frame(width: totalWidth, height: dotSize, alignment: .leading)
+        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: currentPage)
     }
 
-    private func color(for k: Int) -> Color {
-        if k == currentPage { return Field.ink }
-        if k == pageCount - 1 { return Field.ink.opacity(0.14) } // add page
-        return Field.ink.opacity(0.22)
+    private var activeOffset: CGFloat {
+        guard screenWidth > 0 else { return 0 }
+        let rawPage = CGFloat(currentPage) - dragX / screenWidth
+        let clampedPage = min(max(0, rawPage), CGFloat(max(0, pageCount - 1)))
+        return clampedPage * (dotSize + spacing)
+    }
+
+    private var totalWidth: CGFloat {
+        CGFloat(pageCount) * dotSize + CGFloat(max(0, pageCount - 1)) * spacing
     }
 }
