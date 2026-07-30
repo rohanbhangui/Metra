@@ -75,7 +75,7 @@ enum Field {
     static let cornerRadius: CGFloat = 30
     static let pillCornerRadius: CGFloat = 22
     /// Pill height plus top/bottom clearance, used by the position formula.
-    static let pillClearance: CGFloat = 116
+    static let pillClearance: CGFloat = 124
 
     // MARK: Static gradients
     static let idle = LinearGradient(
@@ -159,7 +159,13 @@ func timerFraction(_ timer: PomodoroTimer, pullFraction: Double) -> Double {
         return min(1, max(0, pullFraction))
     case .done:
         return 0
-    case .running, .paused:
+    case .running:
+        guard timer.totalSeconds > 0 else { return 0 }
+        if let endAt = timer.endAt {
+            return max(0, min(1, endAt.timeIntervalSinceNow / Double(timer.totalSeconds)))
+        }
+        return Double(timer.remainingSeconds) / Double(timer.totalSeconds)
+    case .paused:
         return timer.totalSeconds > 0 ? Double(timer.remainingSeconds) / Double(timer.totalSeconds) : 0
     }
 }

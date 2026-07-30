@@ -21,28 +21,28 @@ struct GuidedTourView: View {
     private static let steps: [TourStep] = [
         TourStep(
             tag: "SET",
-            title: "Tap the pill",
-            body: "Each tap on the pill adds 5 minutes, up to 99. Overshot? The ↺ button clears back to 0:00 so you can tap again."
+            title: "Set a length",
+            body: "Tap the pill to step by 5 minutes. Hold it to type an exact number."
         ),
         TourStep(
             tag: "START",
-            title: "Slide the pill up",
-            body: "Drag the pill toward the top of the field and let go to start — release early and it springs back."
+            title: "Slide up to start",
+            body: "Drag the pill toward the top and let go when it snaps into place."
         ),
         TourStep(
             tag: "PAUSE",
             title: "Tap to pause",
-            body: "Tap the field while running to pause — it goes flat grey — and tap again to resume. The ↺ button up top resets to the length you set."
+            body: "Tap the field to pause. Tap it again to keep going."
         ),
         TourStep(
-            tag: "CLEAR",
-            title: "↺ walks it back",
-            body: "While running, paused or done, ↺ resets to the length you set; while setting, it clears to 0:00. To delete a timer, swipe up from the card's bottom edge, then tap the trash it reveals. The last one stays."
+            tag: "RESET",
+            title: "Reset or clear",
+            body: "Use ↺ to reset a timer. When setting, it clears back to 0:00."
         ),
         TourStep(
             tag: "PAGES",
-            title: "Swipe sideways",
-            body: "Page between your timers, weather-app style. A running timer keeps counting on its own page. Past the last page, tap + to add another."
+            title: "Add more timers",
+            body: "Swipe sideways between timers. The last page adds a new one."
         ),
     ]
 

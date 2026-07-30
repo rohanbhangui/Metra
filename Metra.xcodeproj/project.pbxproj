@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		460EE54E301AD1F800E62E87 /* Metra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Metra.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		460EE54E301AD1F800E62E87 /* Metra - Pomodoro Timer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Metra - Pomodoro Timer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -40,7 +40,7 @@
 		460EE54F301AD1F800E62E87 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				460EE54E301AD1F800E62E87 /* Metra.app */,
+				460EE54E301AD1F800E62E87 /* Metra - Pomodoro Timer.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -67,7 +67,7 @@
 			packageProductDependencies = (
 			);
 			productName = Metra;
-			productReference = 460EE54E301AD1F800E62E87 /* Metra.app */;
+			productReference = 460EE54E301AD1F800E62E87 /* Metra - Pomodoro Timer.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -269,7 +269,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.plaendesignco.Metra;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "Metra - Pomodoro Timer";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -312,7 +312,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 26.5;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.plaendesignco.Metra;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = "Metra - Pomodoro Timer";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

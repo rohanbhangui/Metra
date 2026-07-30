@@ -38,6 +38,10 @@ extension PomodoroTimer {
     /// Elapsed fraction 0→1, used to drain the running gradient toward white.
     var progress: Double {
         guard totalSeconds > 0 else { return 0 }
+        if mode == .running, let endAt {
+            let remaining = max(0, endAt.timeIntervalSinceNow)
+            return 1 - remaining / Double(totalSeconds)
+        }
         return 1 - Double(remainingSeconds) / Double(totalSeconds)
     }
 

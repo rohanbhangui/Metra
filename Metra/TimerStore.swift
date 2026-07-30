@@ -143,12 +143,27 @@ final class TimerStore {
         save()
     }
 
-    /// Tap the pill: add five minutes, capped at 99.
+    /// Tap the pill: step to the next 5-minute mark, capped at 99.
     func bumpDuration(_ i: Int) {
         guard timers.indices.contains(i) else { return }
-        let minutes = min(99, timers[i].totalSeconds / 60 + 5)
-        timers[i].totalSeconds = minutes * 60
-        timers[i].remainingSeconds = minutes * 60
+        let currentMinutes = timers[i].totalSeconds / 60
+        let minutes = currentMinutes % 5 == 0
+            ? currentMinutes + 5
+            : ((currentMinutes / 5) + 1) * 5
+        let clampedMinutes = min(99, minutes)
+        timers[i].totalSeconds = clampedMinutes * 60
+        timers[i].remainingSeconds = clampedMinutes * 60
+        timers[i].mode = .set
+        timers[i].endAt = nil
+        save()
+    }
+
+    /// Direct entry: set the duration to an exact number of minutes.
+    func setDuration(_ i: Int, minutes: Int) {
+        guard timers.indices.contains(i) else { return }
+        let m = max(0, min(99, minutes))
+        timers[i].totalSeconds = m * 60
+        timers[i].remainingSeconds = m * 60
         timers[i].mode = .set
         timers[i].endAt = nil
         save()

@@ -30,6 +30,8 @@ struct TimerPageView: View {
     @State private var pulling = false
     @State private var pullFraction: Double = 0
     @State private var demoOffset: CGFloat = 0
+    @State private var doneFill: Double = 0
+    @State private var completionFlash = false
 
     // Per-touch bookkeeping.
     @State private var gestureStart: CGPoint? = nil
@@ -41,6 +43,13 @@ struct TimerPageView: View {
     @State private var isEditingName = false
     @State private var editingText = ""
     @FocusState private var nameFocused: Bool
+
+    // Direct time entry (hold the pill).
+    @State private var isEditingTime = false
+    @State private var timeEntryText = ""
+    @State private var holdTriggered = false
+    @State private var holdTask: Task<Void, Never>? = nil
+    @FocusState private var timeEntryFocused: Bool
 
     /// Deleting a page can leave this view alive for a beat with a stale
     /// index while SwiftUI tears it down — fall back to a placeholder
@@ -57,7 +66,13 @@ struct TimerPageView: View {
             hint
         }
         .padding(.top, 10)
-        .onAppear(perform: maybeRunDemo)
+        .onAppear {
+            syncCompletionState()
+            maybeRunDemo()
+        }
+        .onChange(of: timer.mode) { _, mode in
+            handleModeChange(mode)
+        }
         .onChange(of: currentPage) { _, page in
             // Paging away abandons a half-done delete.
             if page != index, deleteArmed || deleteReveal > 0 { disarmDelete() }
@@ -69,7 +84,7 @@ struct TimerPageView: View {
     private var header: some View {
         HStack(spacing: 8) {
             if isEditingName {
-                TextField("", text: $editingText)
+                TextField("", text: uppercaseEditingText)
                     .textFieldStyle(.plain)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
@@ -191,14 +206,19 @@ struct TimerPageView: View {
                     // Rising green flood on completion.
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
-                        Field.done.frame(height: timer.mode == .done ? height : 0)
+                        Field.done.frame(height: height * doneFill)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
 
+                    Color(hex: 0xD8FFE0)
+                        .opacity(completionFlash ? 0.45 : 0)
+                        .blendMode(.plusLighter)
+                        .allowsHitTesting(false)
+
                     pill
                         .offset(y: top + demoOffset)
-                        .allowsHitTesting(false)
+                        .allowsHitTesting(isEditingTime) // interactive only as a text field
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
@@ -229,16 +249,42 @@ struct TimerPageView: View {
     }
 
     private var pill: some View {
-        Text(timer.timeText)
-            .font(AppFont.sans(46, .medium))
-            .monospacedDigit()
-            .tracking(-1.4)
-            .foregroundStyle(pillTextColor)
-            .padding(.vertical, 16)
-            .padding(.horizontal, 26)
-            .background(.black, in: RoundedRectangle(cornerRadius: Field.pillCornerRadius))
-            .shadow(color: .black.opacity(0.35), radius: 15, x: 0, y: 10)
-            .frame(maxWidth: .infinity)
+        Group {
+            if isEditingTime {
+                timeEntryContent
+            } else {
+                Text(timer.timeText)
+                    .foregroundStyle(pillTextColor)
+            }
+        }
+        .font(AppFont.sans(46, .medium))
+        .monospacedDigit()
+        .tracking(-1.4)
+        .padding(.vertical, 16)
+        .padding(.horizontal, 26)
+        .background(.black, in: RoundedRectangle(cornerRadius: Field.pillCornerRadius))
+        .shadow(color: .black.opacity(0.35), radius: 15, x: 0, y: 10)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Hold-to-type: the pill becomes a minute field with quick-add
+    /// buttons riding above the keyboard.
+    private var timeEntryContent: some View {
+        HStack(spacing: 0) {
+            // Opens empty; the current value sits underneath as placeholder,
+            // so typing replaces it — no backspacing needed.
+            TextField(timer.totalSeconds > 0 ? "\(timer.totalSeconds / 60)" : "0", text: $timeEntryText)
+                .minuteKeypad()
+                .focused($timeEntryFocused)
+                .foregroundStyle(.white)
+                .fixedSize()
+                .onChange(of: timeEntryText) { _, text in
+                    let digits = String(text.filter(\.isNumber).prefix(2))
+                    if digits != text { timeEntryText = digits }
+                }
+            Text(":00")
+                .foregroundStyle(.white.opacity(0.4))
+        }
     }
 
     private var pillTextColor: Color {
@@ -248,9 +294,16 @@ struct TimerPageView: View {
     }
 
     private var pillAnimation: Animation {
-        pulling
-            ? .interactiveSpring(response: 0.15, dampingFraction: 0.9)
-            : .spring(response: 0.5, dampingFraction: 0.72)
+        if timer.mode == .running {
+            return .linear(duration: 0.2)
+        }
+        if pulling {
+            // Tracking is tight; the magnetic snap to the top gets a real spring.
+            return pullFraction >= 1
+                ? .spring(response: 0.35, dampingFraction: 0.7)
+                : .interactiveSpring(response: 0.15, dampingFraction: 0.9)
+        }
+        return .spring(response: 0.5, dampingFraction: 0.72)
     }
 
     // MARK: - Hint
@@ -272,15 +325,15 @@ struct TimerPageView: View {
             if timer.totalSeconds == 0 { return "tap the pill first to add time" }
             return pullFraction > 0.45 ? "release to start" : "slide to the top to start"
         }
-        // The delete reveal is self-explanatory — no guide text.
-        if deleteArmed || deleteReveal > 0 { return "" }
+        // Delete reveal and time entry are self-explanatory — no guide text.
+        if deleteArmed || deleteReveal > 0 || isEditingTime { return "" }
         // Teaching copy only during the onboarding window.
         guard store.showsTeachingHints else { return "" }
         switch timer.mode {
         case .set:
             return timer.totalSeconds > 0
-                ? "slide the pill up to start · tap it for +5 · ↺ to clear"
-                : "tap the pill to add 5 minutes"
+                ? "slide the pill up to start · tap it for +5"
+                : "tap the pill for +5 · hold it to type a length"
         case .running:
             return "tap to pause"
         case .paused:
@@ -295,9 +348,9 @@ struct TimerPageView: View {
     private func fieldGesture(fieldWidth: CGFloat, height: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
-                // While armed for deletion the card only listens for the
-                // dismissing touch — no other gestures.
-                if deleteArmed { return }
+                // While armed for deletion or typing a time, the card only
+                // listens for the dismissing touch — no other gestures.
+                if deleteArmed || isEditingTime { return }
                 if gestureStart == nil {
                     gestureStart = value.startLocation
                     gestureStartTime = .now
@@ -309,16 +362,39 @@ struct TimerPageView: View {
                     } else {
                         target = .field
                     }
+                    // Holding the pill (no movement) opens direct time entry.
+                    if target == .pill, timer.mode == .set {
+                        holdTask?.cancel()
+                        holdTask = Task {
+                            try? await Task.sleep(nanoseconds: 500_000_000)
+                            if Task.isCancelled { return }
+                            await MainActor.run { beginTimeEntry() }
+                        }
+                    }
                 }
                 let dx = value.translation.width
                 let dy = value.translation.height
-                if axis == nil, hypot(dx, dy) > 10 {
-                    axis = abs(dx) > abs(dy) ? .horizontal : .vertical
+                if axis == nil {
+                    let adx = abs(dx), ady = abs(dy)
+                    let travel = hypot(dx, dy)
+                    if travel > 10 {
+                        // Horizontal must clearly dominate to win — doubly so on
+                        // the pill, where the intent is almost always the vertical
+                        // slide-to-start. Ambiguous diagonals stay unlocked and
+                        // keep sampling instead of guessing.
+                        let bias: CGFloat = target == .pill ? 2.0 : 1.25
+                        if adx > ady * bias {
+                            axis = .horizontal
+                        } else if ady > adx || travel > 26 {
+                            axis = .vertical
+                        }
+                        if axis != nil { holdTask?.cancel() } // it's a drag, not a hold
+                    }
                 }
                 guard let axis else { return }
 
                 if axis == .horizontal {
-                    dragX = rubberBand(dx)
+                    updateDragX(rubberBand(dx))
                     return
                 }
 
@@ -334,6 +410,21 @@ struct TimerPageView: View {
                 }
             }
             .onEnded { value in
+                holdTask?.cancel()
+                // The hold already opened time entry — swallow this touch.
+                if holdTriggered {
+                    holdTriggered = false
+                    gestureStart = nil
+                    axis = nil
+                    return
+                }
+                // A tap anywhere while typing commits the entry.
+                if isEditingTime {
+                    commitTimeEntry()
+                    gestureStart = nil
+                    axis = nil
+                    return
+                }
                 // Any touch on the armed card dismisses the delete state.
                 if deleteArmed {
                     disarmDelete()
@@ -376,13 +467,16 @@ struct TimerPageView: View {
 
                 if endedTarget == .pill, pulling {
                     let committed = pullFraction
+                    let shouldStart = timer.totalSeconds > 0 && committed > 0.45
+                    // Past the threshold the pill launches; below it, it springs back.
+                    if shouldStart {
+                        pullFraction = 1
+                        lift = 1
+                        commitStart()
+                    }
                     pulling = false
                     pullFraction = 0
                     withAnimation { lift = 0 }
-                    // Past the threshold the pill launches; below it, it springs back.
-                    if timer.totalSeconds > 0, committed > 0.45 {
-                        commitStart()
-                    }
                     return
                 }
 
@@ -396,15 +490,24 @@ struct TimerPageView: View {
     }
 
     /// Slide-to-start: the pill rides the finger toward the top of the field.
-    /// Past the commit threshold, releasing starts the timer; before it, the
-    /// pill springs back to the floor. An empty pill just shrugs.
+    /// Past halfway it snaps magnetically to the top; drag back down to
+    /// abandon. An empty pill just shrugs.
     private func applyPillDrag(dy: CGFloat, height: CGFloat) {
         pulling = true
         let travel = max(0, -dy)
         let raw = Double(travel / max(1, height - Field.pillClearance))
         if timer.totalSeconds > 0 {
-            pullFraction = min(1, raw)
-            lift = pullFraction // the field tints as the pill climbs
+            let wasSnapped = pullFraction >= 1
+            if raw > 0.5 || (wasSnapped && raw > 0.4) {
+                if !wasSnapped {
+                    pullFraction = 1
+                    lift = 1
+                    Haptics.impact(.medium)
+                }
+            } else {
+                pullFraction = min(1, raw)
+                lift = pullFraction // the field tints as the pill climbs
+            }
         } else {
             // Nothing to start yet — heavy resistance, clearly not going anywhere.
             pullFraction = min(0.06, raw * 0.12)
@@ -477,7 +580,42 @@ struct TimerPageView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { deleteReveal = 0 }
     }
 
+    // MARK: - Direct time entry
+
+    /// Fired by the hold timer while the finger is still down on the pill.
+    private func beginTimeEntry() {
+        guard gestureStart != nil, axis == nil, target == .pill,
+              timer.mode == .set, !isEditingTime else { return }
+        holdTriggered = true
+        isEditingTime = true
+        timeEntryText = "" // empty start: typing replaces, caret can't strand
+        timeEntryFocused = true
+        Haptics.impact(.medium)
+    }
+
+    private func bumpEntry(by minutes: Int) {
+        // An untouched field means "the current value" (the placeholder).
+        let base = Int(timeEntryText) ?? (timer.totalSeconds / 60)
+        timeEntryText = "\(min(99, base + minutes))"
+        Haptics.impact(.light)
+    }
+
+    private func commitTimeEntry() {
+        let minutes = Int(timeEntryText) ?? (timer.totalSeconds / 60)
+        store.setDuration(index, minutes: minutes)
+        isEditingTime = false
+        timeEntryFocused = false
+    }
+
     // MARK: - Horizontal paging
+
+    private func updateDragX(_ value: CGFloat) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            dragX = value
+        }
+    }
 
     private func rubberBand(_ dx: CGFloat) -> CGFloat {
         let atStart = currentPage == 0 && dx > 0
@@ -491,6 +629,44 @@ struct TimerPageView: View {
         if dx < -threshold { page = min(pageCount - 1, currentPage + 1) }
         else if dx > threshold { page = max(0, currentPage - 1) }
         settle(page)
+    }
+
+    // MARK: - Completion animation
+
+    private func syncCompletionState() {
+        doneFill = timer.mode == .done ? 1 : 0
+        completionFlash = false
+    }
+
+    private func handleModeChange(_ mode: TimerMode) {
+        if mode == .done {
+            runCompletionAnimation()
+        } else {
+            completionFlash = false
+            doneFill = 0
+        }
+    }
+
+    private func runCompletionAnimation() {
+        doneFill = 0
+        completionFlash = false
+        withAnimation(.easeInOut(duration: 0.72)) {
+            doneFill = 1
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 520_000_000)
+            await MainActor.run {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    completionFlash = true
+                }
+            }
+            try? await Task.sleep(nanoseconds: 140_000_000)
+            await MainActor.run {
+                withAnimation(.easeInOut(duration: 0.34)) {
+                    completionFlash = false
+                }
+            }
+        }
     }
 
     // MARK: - First-launch demo
@@ -510,10 +686,28 @@ struct TimerPageView: View {
         }
     }
 
+    private var uppercaseEditingText: Binding<String> {
+        Binding(
+            get: { editingText.uppercased() },
+            set: { editingText = $0.uppercased() }
+        )
+    }
+
     private func commitName() {
         store.rename(index, to: editingText)
         isEditingName = false
         nameFocused = false
+    }
+}
+
+extension View {
+    /// Number-pad keyboard where the platform has one; no-op elsewhere.
+    func minuteKeypad() -> some View {
+        #if os(iOS)
+        return self.keyboardType(.numberPad)
+        #else
+        return self
+        #endif
     }
 }
 
@@ -576,15 +770,31 @@ struct AddTimerPage: View {
         }
     }
 
+    private func updateDragX(_ value: CGFloat) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            dragX = value
+        }
+    }
+
     private var gesture: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
                 if axis == nil, hypot(value.translation.width, value.translation.height) > 10 {
-                    axis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
+                    // Same biased lock as the timer pages: horizontal needs
+                    // clear dominance.
+                    let adx = abs(value.translation.width), ady = abs(value.translation.height)
+                    if adx > ady * 1.25 {
+                        axis = .horizontal
+                    } else if ady > adx || hypot(adx, ady) > 26 {
+                        axis = .vertical
+                    }
                 }
                 if axis == .horizontal {
                     // Can only page backward from the add page.
-                    dragX = value.translation.width > 0 ? value.translation.width : value.translation.width * 0.35
+                    let x = value.translation.width > 0 ? value.translation.width : value.translation.width * 0.35
+                    updateDragX(x)
                 }
             }
             .onEnded { value in
