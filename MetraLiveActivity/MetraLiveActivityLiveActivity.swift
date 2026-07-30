@@ -41,8 +41,8 @@ struct MetraLiveActivityLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     islandTimerLabel(context.state)
-                        .frame(width: 88, alignment: .trailing)
-                        .padding(.trailing, 12)
+                        .frame(width: 104, alignment: .trailing)
+                        .padding(.trailing, 8)
                         .animation(nil, value: context.state.mode)
                 }
             } compactLeading: {
@@ -78,20 +78,17 @@ struct MetraLiveActivityLiveActivity: Widget {
 
     private func islandTimerLabel(_ state: MetraLiveActivityAttributes.ContentState) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
-            ZStack(alignment: .trailing) {
-                Text("99:00")
-                    .hidden()
-                timerText(state)
-                    .transition(.identity)
-                    .contentTransition(.identity)
-                    .lineLimit(1)
-                    .offset(x: state.mode == "running" ? 27 : 0)
-            }
-            .animation(nil, value: state.mode)
-            .frame(width: 88, alignment: .trailing)
-            .font(.system(size: 28, weight: .medium, design: .rounded))
-            .monospacedDigit()
-            .minimumScaleFactor(0.68)
+            timerText(state)
+                .font(.system(size: 28, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.68)
+                .multilineTextAlignment(.trailing)
+                .transition(.identity)
+                .contentTransition(.identity)
+                .frame(width: 104, alignment: .trailing)
+                .animation(nil, value: state.mode)
 
             Text(state.name.uppercased())
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -101,7 +98,7 @@ struct MetraLiveActivityLiveActivity: Widget {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .minimumScaleFactor(0.65)
-                .frame(width: 88, alignment: .trailing)
+                .frame(width: 104, alignment: .trailing)
         }
     }
 

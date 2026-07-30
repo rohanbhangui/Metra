@@ -49,16 +49,26 @@ struct MetraLiveActivityEntryView: View {
 
     private func timerContent(_ timer: SharedTimerSnapshot) -> some View {
         VStack(alignment: .leading, spacing: family == .systemSmall ? 9 : 12) {
-            HStack {
-                Text(timer.name.uppercased())
+            if family == .systemSmall {
+                HStack {
+                    Text(timer.name.uppercased())
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(Color.white.opacity(0.58))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Image(systemName: timer.mode == "running" ? "pause.fill" : "play.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.72))
+                }
+            } else {
+                Text(widgetTitle(for: timer))
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .tracking(1.2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.white.opacity(0.58))
                     .lineLimit(1)
-                Spacer(minLength: 8)
-                Image(systemName: timer.mode == "running" ? "timer" : "pause.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .truncationMode(.tail)
             }
 
             Spacer(minLength: 0)
@@ -79,6 +89,7 @@ struct MetraLiveActivityEntryView: View {
             if family != .systemSmall {
                 ProgressView(value: progress(timer))
                     .tint(Color(hex: 0xFF8360))
+                    .background(Color.white.opacity(0.16), in: Capsule())
                     .frame(height: 6)
             }
         }
@@ -91,7 +102,7 @@ struct MetraLiveActivityEntryView: View {
             Text(timerInterval: Date()...endAt, countsDown: true)
                 .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
                 .invalidatableContent()
@@ -99,7 +110,7 @@ struct MetraLiveActivityEntryView: View {
             Text(timeText(timer.activeRemainingSeconds))
                 .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
                 .invalidatableContent()
@@ -110,9 +121,9 @@ struct MetraLiveActivityEntryView: View {
         Button(intent: intent) {
             Image(systemName: systemName)
                 .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.black)
                 .frame(width: 42, height: 42)
-                .background(Color(hex: 0x1B1B1D), in: Circle())
+                .background(.white, in: Circle())
         }
         .buttonStyle(.plain)
     }
@@ -126,7 +137,7 @@ struct MetraLiveActivityEntryView: View {
             Spacer(minLength: 0)
             Text("No active timer")
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(.primary)
+                .foregroundStyle(.white)
             Text("Start one in the app.")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
@@ -134,23 +145,31 @@ struct MetraLiveActivityEntryView: View {
         .padding(16)
     }
 
-    private var widgetBackground: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color(hex: 0xFF8360).opacity(0.42), location: 0),
-                .init(color: Color(hex: 0xE3DFDB), location: 0.34),
-                .init(color: Color(hex: 0xF7F5F3), location: 1),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .overlay(alignment: .top) {
-            LinearGradient(
-                colors: [Color.white.opacity(0.16), .clear],
-                startPoint: .top,
-                endPoint: .center
-            )
+    private func widgetTitle(for timer: SharedTimerSnapshot) -> String {
+        let name = timer.name.uppercased()
+        switch timer.mode {
+        case "paused": return "\(name) · PAUSED"
+        case "done": return "\(name) · COMPLETE"
+        default: return name
         }
+    }
+
+    private var widgetBackground: some View {
+        Color.black
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    colors: [Color.white.opacity(0.10), .clear],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+            }
+            .overlay(alignment: .topTrailing) {
+                Color(hex: 0xFF8360)
+                    .opacity(0.26)
+                    .blur(radius: 28)
+                    .frame(width: 92, height: 92)
+                    .offset(x: 18, y: -34)
+            }
     }
 
     private func timeText(_ seconds: Int) -> String {
