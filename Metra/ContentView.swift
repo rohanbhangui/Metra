@@ -2,20 +2,116 @@
 //  ContentView.swift
 //  Metra
 //
-//  Created by Rohan Bhangui on 2026-07-29.
+//  Horizontal, weather-app style pager over the timers plus a trailing
+//  "+" add page. Paging tracks the finger 1:1 and settles with a spring.
+//  The page dots and the "?" tour button live in a fixed bottom bar that
+//  never moves with the pages.
 //
 
 import SwiftUI
 
 struct ContentView: View {
+    @State private var store = TimerStore()
+    @State private var currentPage = 0
+    @State private var dragX: CGFloat = 0
+    @State private var showTour = false
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        GeometryReader { geo in
+            let width = geo.size.width
+            let pageCount = store.timers.count + 1 // + add page
+
+            ZStack {
+                Field.appBackground.ignoresSafeArea()
+
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        ForEach(Array(store.timers.enumerated()), id: \.element.id) { idx, _ in
+                            TimerPageView(
+                                store: store,
+                                index: idx,
+                                currentPage: $currentPage,
+                                dragX: $dragX,
+                                pageCount: pageCount,
+                                screenWidth: width,
+                                settle: settle
+                            )
+                            .frame(width: width)
+                        }
+
+                        AddTimerPage(
+                            currentPage: $currentPage,
+                            dragX: $dragX,
+                            pageCount: pageCount,
+                            screenWidth: width,
+                            settle: settle,
+                            onAdd: addTimer,
+                            store: store
+                        )
+                        .frame(width: width)
+                    }
+                    .frame(width: width * CGFloat(pageCount), alignment: .leading)
+                    .offset(x: -CGFloat(currentPage) * width + dragX)
+                    .frame(width: width, alignment: .leading)
+
+                    bottomBar(pageCount: pageCount)
+                }
+
+                if showTour {
+                    GuidedTourView {
+                        withAnimation(.easeInOut(duration: 0.2)) { showTour = false }
+                    }
+                }
+            }
         }
-        .padding()
+        .task {
+            Notifications.requestAuthorization()
+            while !Task.isCancelled {
+                store.tick()
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { store.tick() }
+        }
+    }
+
+    /// Fixed bottom bar: page dots centered, "?" tour button bottom-left.
+    /// Stays put while the pages slide.
+    private func bottomBar(pageCount: Int) -> some View {
+        ZStack {
+            PageDots(currentPage: currentPage, pageCount: pageCount)
+
+            HStack {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showTour = true }
+                } label: {
+                    Image(systemName: "questionmark")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Field.resetIcon)
+                        .frame(width: 32, height: 32)
+                        .background(Field.ink.opacity(0.07), in: Circle())
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+    }
+
+    private func settle(_ page: Int) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            currentPage = max(0, min(store.timers.count, page))
+            dragX = 0
+        }
+    }
+
+    private func addTimer() {
+        store.addTimer()
+        settle(store.timers.count - 1)
+        Haptics.impact(.light)
     }
 }
 

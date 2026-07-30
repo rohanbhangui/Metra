@@ -9,6 +9,10 @@ import SwiftUI
 
 @main
 struct MetraApp: App {
+    init() {
+        AppFont.registerCustomFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

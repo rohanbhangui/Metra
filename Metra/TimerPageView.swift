@@ -1,0 +1,630 @@
+//
+//  TimerPageView.swift
+//  Metra
+//
+//  A single timer page: header, the gradient field (which is the whole
+//  control) and the hint line. All gestures are unified into one drag
+//  recognizer on the field so horizontal paging, the vertical
+//  set/start/clear gestures and taps never fight each other.
+//
+//  The pill rests on the floor while setting: taps step through presets,
+//  elastic pulls add minutes on top of what's there (snapping back down
+//  on release), capped at 99.
+//
+
+import SwiftUI
+
+struct TimerPageView: View {
+    @Bindable var store: TimerStore
+    let index: Int
+    @Binding var currentPage: Int
+    @Binding var dragX: CGFloat
+    let pageCount: Int
+    let screenWidth: CGFloat
+    let settle: (Int) -> Void
+
+    // Transient, UI-only gesture state (never persisted).
+    @State private var lift: Double = 0
+    @State private var deleteReveal: Double = 0
+    @State private var deleteArmed = false
+    @State private var pulling = false
+    @State private var pullFraction: Double = 0
+    @State private var demoOffset: CGFloat = 0
+
+    // Per-touch bookkeeping.
+    @State private var gestureStart: CGPoint? = nil
+    @State private var gestureStartTime: Date = .now
+    @State private var axis: DragAxis? = nil
+    @State private var target: GestureTarget = .field
+
+    // Inline rename.
+    @State private var isEditingName = false
+    @State private var editingText = ""
+    @FocusState private var nameFocused: Bool
+
+    /// Deleting a page can leave this view alive for a beat with a stale
+    /// index while SwiftUI tears it down — fall back to a placeholder
+    /// instead of crashing on an out-of-range subscript.
+    private var timer: PomodoroTimer {
+        store.timers.indices.contains(index) ? store.timers[index] : PomodoroTimer(name: "")
+    }
+    private var accent: Color { store.accent(index) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            field
+            hint
+        }
+        .padding(.top, 10)
+        .onAppear(perform: maybeRunDemo)
+        .onChange(of: currentPage) { _, page in
+            // Paging away abandons a half-done delete.
+            if page != index, deleteArmed || deleteReveal > 0 { disarmDelete() }
+        }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            if isEditingName {
+                TextField("", text: $editingText)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($nameFocused)
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(Field.headerLabel)
+                    .onSubmit(commitName)
+                    .background(alignment: .bottom) { nameUnderline.offset(y: 3) }
+                    .frame(maxWidth: 200, alignment: .leading)
+
+                Button(action: commitName) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Field.resetIcon)
+                        .frame(width: 24, height: 24)
+                        .background(Field.ink.opacity(0.07), in: Circle())
+                }
+            } else {
+                // Dashed underline marks the name as editable, like the mock.
+                Text(timer.name.uppercased())
+                    .font(.system(size: 13, weight: .medium, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(Field.headerLabel)
+                    .overlay(alignment: .bottom) { nameUnderline.offset(y: 3) }
+                    .onTapGesture {
+                        editingText = timer.name
+                        isEditingName = true
+                        nameFocused = true
+                    }
+
+                if !statusSuffix.isEmpty {
+                    Text(statusSuffix)
+                        .font(.system(size: 13, weight: .medium, design: .monospaced))
+                        .tracking(1.5)
+                        .foregroundStyle(Field.headerLabel)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                if timer.mode == .set {
+                    store.clear(index) // while setting: zero out the tapped-up time
+                } else {
+                    store.reset(index) // otherwise: back to the set length
+                }
+                Haptics.impact(.light)
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Field.resetIcon)
+                    .frame(width: 32, height: 32)
+                    .background(Field.ink.opacity(0.07), in: Circle())
+            }
+            .opacity(showsReset ? 1 : 0)
+            .allowsHitTesting(showsReset)
+            .animation(.easeInOut(duration: 0.25), value: showsReset)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 32)
+    }
+
+    /// The ↺ button shows whenever there's anything to walk back.
+    private var showsReset: Bool {
+        timer.mode != .set || timer.totalSeconds > 0
+    }
+
+    private var statusSuffix: String {
+        switch timer.mode {
+        case .paused: return "· PAUSED"
+        case .done: return "· COMPLETE"
+        default: return ""
+        }
+    }
+
+    /// 1pt dashed rule, matching the mock's `border-bottom: 1px dashed`.
+    private var nameUnderline: some View {
+        DashedLine()
+            .stroke(Field.headerLabel.opacity(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .frame(height: 1)
+    }
+
+    // MARK: - Field
+
+    private var field: some View {
+        GeometryReader { geo in
+            let height = geo.size.height
+            let fieldWidth = geo.size.width
+            let fraction = timerFraction(timer, pullFraction: pulling ? pullFraction : 0)
+            let top = pillTopOffset(fraction: fraction, height: height)
+
+            ZStack {
+                // Delete affordance hiding under the card, revealed by the
+                // bottom-edge swipe. Step two: it must be tapped to confirm.
+                VStack {
+                    Spacer()
+                    Button(action: commitDelete) {
+                        ZStack {
+                            Circle()
+                                .fill(Color.red.opacity(0.12))
+                                .frame(width: 56, height: 56)
+                            Image(systemName: "trash")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .padding(.bottom, 30)
+                }
+                .opacity(deleteReveal)
+                .scaleEffect(0.6 + 0.4 * deleteReveal)
+                .allowsHitTesting(deleteArmed)
+
+                // The card itself: lifts off the trash as you swipe up from
+                // its bottom edge.
+                ZStack(alignment: .top) {
+                    fieldGradient
+
+                    // Rising green flood on completion.
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Field.done.frame(height: timer.mode == .done ? height : 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+
+                    pill
+                        .offset(y: top + demoOffset)
+                        .allowsHitTesting(false)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
+                .contentShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
+                .offset(y: -deleteReveal * 130)
+                .gesture(fieldGesture(fieldWidth: fieldWidth, height: height))
+                .animation(pillAnimation, value: fraction)
+                .animation(pillAnimation, value: demoOffset)
+                .animation(.easeInOut(duration: 0.55), value: timer.mode)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+
+    private var fieldGradient: some View {
+        Group {
+            if timer.mode == .set && lift > 0 {
+                Field.lifting(accent: accent, lift: lift)
+            } else {
+                switch timer.mode {
+                case .set: Field.idle
+                case .running: Field.running(accent: accent, progress: timer.progress)
+                case .paused: Field.paused
+                case .done: Field.running(accent: accent, progress: 1)
+                }
+            }
+        }
+    }
+
+    private var pill: some View {
+        Text(timer.timeText)
+            .font(AppFont.sans(46, .medium))
+            .monospacedDigit()
+            .tracking(-1.4)
+            .foregroundStyle(pillTextColor)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 26)
+            .background(.black, in: RoundedRectangle(cornerRadius: Field.pillCornerRadius))
+            .shadow(color: .black.opacity(0.35), radius: 15, x: 0, y: 10)
+            .frame(maxWidth: .infinity)
+    }
+
+    private var pillTextColor: Color {
+        if timer.isEmpty { return .white.opacity(0.55) }
+        if timer.mode == .paused { return .white.opacity(0.6) }
+        return .white
+    }
+
+    private var pillAnimation: Animation {
+        pulling
+            ? .interactiveSpring(response: 0.15, dampingFraction: 0.9)
+            : .spring(response: 0.5, dampingFraction: 0.72)
+    }
+
+    // MARK: - Hint
+
+    private var hint: some View {
+        Text(hintText)
+            .font(AppFont.sans(13, .medium))
+            .tracking(0.25)
+            .foregroundStyle(Field.hintText)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .padding(.horizontal, 24)
+    }
+
+    private var hintText: String {
+        // Transient gesture feedback always shows.
+        if pulling {
+            if timer.totalSeconds == 0 { return "tap the pill first to add time" }
+            return pullFraction > 0.45 ? "release to start" : "slide to the top to start"
+        }
+        // The delete reveal is self-explanatory — no guide text.
+        if deleteArmed || deleteReveal > 0 { return "" }
+        // Teaching copy only during the onboarding window.
+        guard store.showsTeachingHints else { return "" }
+        switch timer.mode {
+        case .set:
+            return timer.totalSeconds > 0
+                ? "slide the pill up to start · tap it for +5 · ↺ to clear"
+                : "tap the pill to add 5 minutes"
+        case .running:
+            return "tap to pause"
+        case .paused:
+            return "tap to resume"
+        case .done:
+            return "swipe up to run it again · ↺ to reset"
+        }
+    }
+
+    // MARK: - Unified gesture
+
+    private func fieldGesture(fieldWidth: CGFloat, height: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { value in
+                // While armed for deletion the card only listens for the
+                // dismissing touch — no other gestures.
+                if deleteArmed { return }
+                if gestureStart == nil {
+                    gestureStart = value.startLocation
+                    gestureStartTime = .now
+                    axis = nil
+                    if hitTestPill(value.startLocation, fieldWidth: fieldWidth, height: height) {
+                        target = .pill
+                    } else if value.startLocation.y > height - 30, timer.mode != .running, store.timers.count > 1 {
+                        target = .bottomEdge
+                    } else {
+                        target = .field
+                    }
+                }
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if axis == nil, hypot(dx, dy) > 10 {
+                    axis = abs(dx) > abs(dy) ? .horizontal : .vertical
+                }
+                guard let axis else { return }
+
+                if axis == .horizontal {
+                    dragX = rubberBand(dx)
+                    return
+                }
+
+                // Vertical
+                if target == .bottomEdge, dy < 0 {
+                    // Card lifts off the trash button, 1:1 with the finger.
+                    deleteReveal = min(1, Double(-dy) / 130)
+                } else if target == .pill, timer.mode == .set, dy < 0 {
+                    applyPillDrag(dy: dy, height: height)
+                } else {
+                    if pulling { pulling = false; pullFraction = 0 }
+                    applyVerticalPreview(dy: dy)
+                }
+            }
+            .onEnded { value in
+                // Any touch on the armed card dismisses the delete state.
+                if deleteArmed {
+                    disarmDelete()
+                    gestureStart = nil
+                    axis = nil
+                    return
+                }
+                let endedAxis = axis
+                let endedTarget = target
+                let started = gestureStartTime
+                gestureStart = nil
+                axis = nil
+
+                let dx = value.translation.width
+                let dy = value.translation.height
+                let isTap = hypot(dx, dy) < 10 && Date.now.timeIntervalSince(started) < 0.4
+
+                if isTap {
+                    handleTap(target: endedTarget)
+                    return
+                }
+
+                if endedAxis == .horizontal {
+                    endHorizontal(dx: dx)
+                    return
+                }
+
+                // Vertical release
+                if endedTarget == .bottomEdge {
+                    if deleteReveal > 0.55 {
+                        // Step one complete: hold the card up, arm the trash.
+                        deleteArmed = true
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { deleteReveal = 1 }
+                        Haptics.impact(.light)
+                    } else {
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { deleteReveal = 0 }
+                    }
+                    return
+                }
+
+                if endedTarget == .pill, pulling {
+                    let committed = pullFraction
+                    pulling = false
+                    pullFraction = 0
+                    withAnimation { lift = 0 }
+                    // Past the threshold the pill launches; below it, it springs back.
+                    if timer.totalSeconds > 0, committed > 0.45 {
+                        commitStart()
+                    }
+                    return
+                }
+
+                let committedLift = lift
+                withAnimation { lift = 0 }
+
+                if dy < 0, committedLift > 0.4 {
+                    commitStart()
+                }
+            }
+    }
+
+    /// Slide-to-start: the pill rides the finger toward the top of the field.
+    /// Past the commit threshold, releasing starts the timer; before it, the
+    /// pill springs back to the floor. An empty pill just shrugs.
+    private func applyPillDrag(dy: CGFloat, height: CGFloat) {
+        pulling = true
+        let travel = max(0, -dy)
+        let raw = Double(travel / max(1, height - Field.pillClearance))
+        if timer.totalSeconds > 0 {
+            pullFraction = min(1, raw)
+            lift = pullFraction // the field tints as the pill climbs
+        } else {
+            // Nothing to start yet — heavy resistance, clearly not going anywhere.
+            pullFraction = min(0.06, raw * 0.12)
+        }
+    }
+
+    /// Vertical drag preview for the field. Swiping down does nothing;
+    /// starting is the pill's job — the field only lifts to resume/re-run.
+    private func applyVerticalPreview(dy: CGFloat) {
+        let mode = timer.mode
+        if dy < 0, mode == .paused || mode == .done {
+            lift = min(1, -dy / 160)
+        }
+    }
+
+    private func hitTestPill(_ point: CGPoint, fieldWidth: CGFloat, height: CGFloat) -> Bool {
+        guard timer.mode == .set else { return false }
+        let top = pillTopOffset(fraction: 0, height: height) // pill rests on the floor while setting
+        let inX = abs(point.x - fieldWidth / 2) < 100
+        let inY = point.y > top - 14 && point.y < top + 90
+        return inX && inY
+    }
+
+    private func handleTap(target: GestureTarget) {
+        if target == .pill, timer.mode == .set {
+            store.bumpDuration(index)
+            Haptics.impact(.light)
+            return
+        }
+        switch timer.mode {
+        case .running: store.pause(index)
+        case .paused: store.start(index)
+        default: break
+        }
+    }
+
+    private func commitStart() {
+        switch timer.mode {
+        case .set where timer.totalSeconds > 0:
+            store.start(index)
+            Haptics.impact(.medium)
+        case .paused:
+            store.start(index)
+            Haptics.impact(.medium)
+        case .done:
+            store.runAgain(index)
+            Haptics.impact(.medium)
+        default:
+            break
+        }
+    }
+
+    /// Step two: the armed trash button was tapped — remove this page.
+    /// (The store also cancels the timer's pending notification.)
+    private func commitDelete() {
+        guard store.timers.count > 1 else {
+            disarmDelete()
+            return
+        }
+        let removed = index
+        deleteArmed = false
+        deleteReveal = 0
+        store.deleteTimer(removed)
+        settle(min(removed, store.timers.count - 1))
+        Haptics.impact(.rigid)
+    }
+
+    private func disarmDelete() {
+        deleteArmed = false
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { deleteReveal = 0 }
+    }
+
+    // MARK: - Horizontal paging
+
+    private func rubberBand(_ dx: CGFloat) -> CGFloat {
+        let atStart = currentPage == 0 && dx > 0
+        let atEnd = currentPage == pageCount - 1 && dx < 0
+        return (atStart || atEnd) ? dx * 0.35 : dx
+    }
+
+    private func endHorizontal(dx: CGFloat) {
+        let threshold = screenWidth * 0.22
+        var page = currentPage
+        if dx < -threshold { page = min(pageCount - 1, currentPage + 1) }
+        else if dx > threshold { page = max(0, currentPage - 1) }
+        settle(page)
+    }
+
+    // MARK: - First-launch demo
+
+    private func maybeRunDemo() {
+        guard index == 0, !store.hasSeenDemo else { return }
+        store.markDemoSeen()
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            await MainActor.run {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { demoOffset = -44 }
+            }
+            try? await Task.sleep(nanoseconds: 850_000_000)
+            await MainActor.run {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { demoOffset = 0 }
+            }
+        }
+    }
+
+    private func commitName() {
+        store.rename(index, to: editingText)
+        isEditingName = false
+        nameFocused = false
+    }
+}
+
+/// A single horizontal line, strokeable with a dash pattern.
+struct DashedLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.width, y: rect.midY))
+        return path
+    }
+}
+
+// MARK: - Add-timer page
+
+struct AddTimerPage: View {
+    @Binding var currentPage: Int
+    @Binding var dragX: CGFloat
+    let pageCount: Int
+    let screenWidth: CGFloat
+    let settle: (Int) -> Void
+    let onAdd: () -> Void
+
+    let store: TimerStore
+
+    @State private var axis: DragAxis? = nil
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: 32).padding(.top, 10)
+
+            ZStack {
+                Field.addPage
+                VStack(spacing: 14) {
+                    ZStack {
+                        Circle()
+                            .strokeBorder(
+                                Field.ink.opacity(0.28),
+                                style: StrokeStyle(lineWidth: 1.5, dash: [6])
+                            )
+                        Image(systemName: "plus")
+                            .font(.system(size: 30, weight: .light))
+                            .foregroundStyle(Field.ink.opacity(0.45))
+                    }
+                    .frame(width: 64, height: 64)
+
+                    Text("ADD A TIMER")
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .tracking(1.2)
+                        .foregroundStyle(Field.ink.opacity(0.4))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
+            .contentShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
+            .gesture(gesture)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+
+            Color.clear.frame(height: 38).padding(.horizontal, 24)
+        }
+    }
+
+    private var gesture: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { value in
+                if axis == nil, hypot(value.translation.width, value.translation.height) > 10 {
+                    axis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
+                }
+                if axis == .horizontal {
+                    // Can only page backward from the add page.
+                    dragX = value.translation.width > 0 ? value.translation.width : value.translation.width * 0.35
+                }
+            }
+            .onEnded { value in
+                let endedAxis = axis
+                axis = nil
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if hypot(dx, dy) < 10 {
+                    onAdd()
+                    return
+                }
+                if endedAxis == .horizontal, dx > screenWidth * 0.22 {
+                    settle(max(0, currentPage - 1))
+                } else {
+                    settle(currentPage)
+                }
+            }
+    }
+}
+
+// MARK: - Page dots
+
+struct PageDots: View {
+    let currentPage: Int
+    let pageCount: Int
+
+    var body: some View {
+        HStack(spacing: 9) {
+            ForEach(0..<pageCount, id: \.self) { k in
+                Circle()
+                    .fill(color(for: k))
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: currentPage)
+    }
+
+    private func color(for k: Int) -> Color {
+        if k == currentPage { return Field.ink }
+        if k == pageCount - 1 { return Field.ink.opacity(0.14) } // add page
+        return Field.ink.opacity(0.22)
+    }
+}
