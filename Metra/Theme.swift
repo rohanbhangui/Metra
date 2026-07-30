@@ -178,4 +178,4 @@ func pillTopOffset(fraction f: Double, height: CGFloat) -> CGFloat {
 // MARK: - Gesture vocabulary
 
 enum DragAxis { case horizontal, vertical }
-enum GestureTarget { case field, pill, bottomEdge }
+enum GestureTarget { case field, pill, deleteZone }

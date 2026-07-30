@@ -73,7 +73,10 @@ struct ContentView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { store.tick() }
+            if phase == .active {
+                store.mergeSharedSnapshots()
+                store.tick()
+            }
         }
     }
 

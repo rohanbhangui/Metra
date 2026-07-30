@@ -48,6 +48,7 @@ final class TimerStore {
         } else {
             timers = [PomodoroTimer(name: "Timer 1", colorIndex: Int.random(in: 0..<Self.accents.count))]
         }
+        mergeSharedSnapshots()
         // Reconcile any timer that finished while the app was closed.
         tick(fireHaptics: false)
     }
@@ -60,9 +61,15 @@ final class TimerStore {
 
     // MARK: - Persistence
 
-    func save() {
+    func save(syncLiveActivity: Bool = true) {
         if let data = try? JSONEncoder().encode(timers) {
             UserDefaults.standard.set(data, forKey: saveKey)
+        }
+        SharedTimerStorage.save(timers)
+        if syncLiveActivity {
+            Task {
+                await MetraLiveActivityCoordinator.sync(timers: timers)
+            }
         }
     }
 
@@ -71,11 +78,29 @@ final class TimerStore {
         UserDefaults.standard.set(true, forKey: demoKey)
     }
 
+    func mergeSharedSnapshots() {
+        let shared = SharedTimerStorage.load()
+        guard !shared.isEmpty else {
+            SharedTimerStorage.save(timers)
+            return
+        }
+        for snapshot in shared {
+            guard let index = timers.firstIndex(where: { $0.id == snapshot.id }),
+                  let mode = TimerMode(rawValue: snapshot.mode) else { continue }
+            timers[index].name = snapshot.name
+            timers[index].mode = mode
+            timers[index].totalSeconds = snapshot.totalSeconds
+            timers[index].remainingSeconds = snapshot.remainingSeconds
+            timers[index].endAt = snapshot.endAt
+        }
+    }
+
     // MARK: - Tick (wall-clock)
 
     /// Recompute remaining time for running timers from their `endAt`.
     func tick(fireHaptics: Bool = true) {
         var changed = false
+        var completed = false
         for i in timers.indices where timers[i].mode == .running {
             guard let end = timers[i].endAt else { continue }
             let remaining = max(0, Int(end.timeIntervalSinceNow.rounded()))
@@ -87,10 +112,11 @@ final class TimerStore {
                 timers[i].mode = .done
                 timers[i].endAt = nil
                 changed = true
+                completed = true
                 if fireHaptics { Haptics.success() }
             }
         }
-        if changed { save() }
+        if changed { save(syncLiveActivity: completed) }
     }
 
     // MARK: - Transitions

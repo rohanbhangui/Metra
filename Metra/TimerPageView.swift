@@ -27,6 +27,7 @@ struct TimerPageView: View {
     @State private var lift: Double = 0
     @State private var deleteReveal: Double = 0
     @State private var deleteArmed = false
+    @State private var isDeleting = false
     @State private var pulling = false
     @State private var pullFraction: Double = 0
     @State private var demoOffset: CGFloat = 0
@@ -224,7 +225,9 @@ struct TimerPageView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
                 .contentShape(RoundedRectangle(cornerRadius: Field.cornerRadius))
-                .offset(y: -deleteReveal * 130)
+                .offset(y: isDeleting ? -(height + 160) : -deleteReveal * 130)
+                .opacity(isDeleting ? 0.85 : 1)
+                .allowsHitTesting(!isDeleting)
                 .gesture(fieldGesture(fieldWidth: fieldWidth, height: height, fieldFrame: fieldFrame))
                 .animation(pillAnimation, value: fraction)
                 .animation(pillAnimation, value: demoOffset)
@@ -237,7 +240,9 @@ struct TimerPageView: View {
 
     private var fieldGradient: some View {
         Group {
-            if (timer.mode == .set || timer.mode == .done) && lift > 0 {
+            if timer.mode == .done && pulling {
+                Field.idle
+            } else if (timer.mode == .set || timer.mode == .done) && lift > 0 {
                 Field.lifting(accent: accent, lift: lift)
             } else {
                 switch timer.mode {
@@ -401,8 +406,8 @@ struct TimerPageView: View {
                     axis = nil
                     if hitTestPill(localStart, fieldWidth: fieldWidth, height: height) {
                         target = .pill
-                    } else if localStart.y > height - 30, timer.mode != .running, store.timers.count > 1 {
-                        target = .bottomEdge
+                    } else if localStart.y > height * 0.5, timer.mode != .running, store.timers.count > 1 {
+                        target = .deleteZone
                     } else {
                         target = .field
                     }
@@ -443,7 +448,7 @@ struct TimerPageView: View {
                 }
 
                 // Vertical
-                if target == .bottomEdge, dy < 0 {
+                if target == .deleteZone, dy < 0 {
                     // Card lifts off the trash button, 1:1 with the finger.
                     deleteReveal = min(1, Double(-dy) / 130)
                 } else if target == .pill, (timer.mode == .set || timer.mode == .done), dy < 0 {
@@ -497,7 +502,7 @@ struct TimerPageView: View {
                 }
 
                 // Vertical release
-                if endedTarget == .bottomEdge {
+                if endedTarget == .deleteZone {
                     if deleteReveal > 0.55 {
                         // Step one complete: hold the card up, arm the trash.
                         deleteArmed = true
@@ -519,9 +524,13 @@ struct TimerPageView: View {
                         doneFill = 0
                         commitStart()
                     } else if timer.mode == .done {
-                        withAnimation(.easeInOut(duration: 0.28)) {
+                        pulling = false
+                        pullFraction = 0
+                        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                            lift = 0
                             doneFill = 1
                         }
+                        return
                     }
                     pulling = false
                     pullFraction = 0
@@ -557,9 +566,11 @@ struct TimerPageView: View {
                 pullFraction = min(1, raw)
                 lift = pullFraction // the field tints as the pill climbs
             }
-            if timer.mode == .done {
+            if timer.mode == .done, doneFill > 0 {
                 completionFlash = false
-                doneFill = 1 - pullFraction
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    doneFill = 0
+                }
             }
         } else {
             // Nothing to start yet — heavy resistance, clearly not going anywhere.
@@ -622,10 +633,19 @@ struct TimerPageView: View {
         }
         let removed = index
         deleteArmed = false
-        deleteReveal = 0
-        store.deleteTimer(removed)
-        settle(min(removed, store.timers.count - 1))
         Haptics.impact(.rigid)
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+            isDeleting = true
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            await MainActor.run {
+                store.deleteTimer(removed)
+                settle(min(removed, store.timers.count - 1))
+                deleteReveal = 0
+                isDeleting = false
+            }
+        }
     }
 
     private func disarmDelete() {
