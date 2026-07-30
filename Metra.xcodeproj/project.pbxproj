@@ -10,6 +10,7 @@
 		460EE572301B119900E62E87 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 460EE571301B119900E62E87 /* WidgetKit.framework */; };
 		460EE574301B119900E62E87 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 460EE573301B119900E62E87 /* SwiftUI.framework */; };
 		460EE585301B119C00E62E87 /* MetraLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 460EE56F301B119900E62E87 /* MetraLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		460EE592301BA96500E62E87 /* MetraTimerIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 460EE591301BA96500E62E87 /* MetraTimerIntents.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +43,7 @@
 		460EE571301B119900E62E87 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		460EE573301B119900E62E87 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		460EE58E301B142700E62E87 /* MetraLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MetraLiveActivityExtension.entitlements; sourceTree = "<group>"; };
+		460EE591301BA96500E62E87 /* MetraTimerIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetraTimerIntents.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -108,6 +110,7 @@
 				460EE575301B119900E62E87 /* MetraLiveActivity */,
 				460EE570301B119900E62E87 /* Frameworks */,
 				460EE54F301AD1F800E62E87 /* Products */,
+				460EE591301BA96500E62E87 /* MetraTimerIntents.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -238,6 +241,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				460EE592301BA96500E62E87 /* MetraTimerIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

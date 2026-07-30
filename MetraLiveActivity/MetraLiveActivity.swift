@@ -37,6 +37,7 @@ struct MetraLiveActivityEntryView: View {
         Group {
             if let timer = entry.timer {
                 timerContent(timer)
+                    .widgetURL(metraTimerURL(timerID: timer.id.uuidString))
             } else {
                 emptyContent
             }
@@ -47,7 +48,7 @@ struct MetraLiveActivityEntryView: View {
     }
 
     private func timerContent(_ timer: SharedTimerSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: family == .systemSmall ? 10 : 14) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 9 : 12) {
             HStack {
                 Text(timer.name.uppercased())
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -62,35 +63,58 @@ struct MetraLiveActivityEntryView: View {
 
             Spacer(minLength: 0)
 
-            if timer.mode == "running", let endAt = timer.endAt {
-                Text(timerInterval: Date()...endAt, countsDown: true)
-                    .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .minimumScaleFactor(0.55)
-            } else {
-                Text(timeText(timer.activeRemainingSeconds))
-                    .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                    .minimumScaleFactor(0.55)
+            HStack(alignment: .bottom, spacing: 10) {
+                timeView(timer)
+
+                if family != .systemSmall {
+                    Spacer(minLength: 6)
+                    widgetAction(
+                        systemName: timer.mode == "running" ? "pause.fill" : "play.fill",
+                        intent: ToggleTimerIntent(timerID: timer.id.uuidString)
+                    )
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if family != .systemSmall {
-                HStack(spacing: 8) {
-                    Button(intent: ToggleTimerIntent(timerID: timer.id.uuidString)) {
-                        Label(timer.mode == "running" ? "Pause" : "Resume", systemImage: timer.mode == "running" ? "pause.fill" : "play.fill")
-                    }
-                    Button(intent: ResetTimerIntent(timerID: timer.id.uuidString)) {
-                        Label("Reset", systemImage: "arrow.counterclockwise")
-                    }
-                }
-                .font(.system(size: 12, weight: .semibold))
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                ProgressView(value: progress(timer))
+                    .tint(Color(hex: 0xFF8360))
+                    .frame(height: 6)
             }
         }
         .padding(16)
+    }
+
+    @ViewBuilder
+    private func timeView(_ timer: SharedTimerSnapshot) -> some View {
+        if timer.mode == "running", let endAt = timer.endAt {
+            Text(timerInterval: Date()...endAt, countsDown: true)
+                .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+                .invalidatableContent()
+        } else {
+            Text(timeText(timer.activeRemainingSeconds))
+                .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+                .invalidatableContent()
+        }
+    }
+
+    private func widgetAction<I: LiveActivityIntent>(systemName: String, intent: I) -> some View {
+        Button(intent: intent) {
+            Image(systemName: systemName)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .background(Color(hex: 0x1B1B1D), in: Circle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyContent: some View {
@@ -111,21 +135,33 @@ struct MetraLiveActivityEntryView: View {
     }
 
     private var widgetBackground: some View {
-        Rectangle()
-            .fill(.background)
-            .overlay(alignment: .top) {
-                LinearGradient(
-                    colors: [Color(hex: 0xFF8360).opacity(0.22), .clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
+        LinearGradient(
+            stops: [
+                .init(color: Color(hex: 0xFF8360).opacity(0.42), location: 0),
+                .init(color: Color(hex: 0xE3DFDB), location: 0.34),
+                .init(color: Color(hex: 0xF7F5F3), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .overlay(alignment: .top) {
+            LinearGradient(
+                colors: [Color.white.opacity(0.16), .clear],
+                startPoint: .top,
+                endPoint: .center
+            )
+        }
     }
 
     private func timeText(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let seconds = seconds % 60
         return "\(minutes):" + String(format: "%02d", seconds)
+    }
+
+    private func progress(_ timer: SharedTimerSnapshot) -> Double {
+        guard timer.totalSeconds > 0 else { return 0 }
+        return Double(timer.totalSeconds - timer.activeRemainingSeconds) / Double(timer.totalSeconds)
     }
 }
 

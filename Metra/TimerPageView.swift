@@ -32,7 +32,10 @@ struct TimerPageView: View {
     @State private var pullFraction: Double = 0
     @State private var demoOffset: CGFloat = 0
     @State private var doneFill: Double = 0
+    @State private var doneOpacity: Double = 0
     @State private var completionFlash = false
+    @State private var completionResetInProgress = false
+    @State private var swallowedCompletionResetGesture = false
 
     // Per-touch bookkeeping.
     @State private var gestureStart: CGPoint? = nil
@@ -212,6 +215,7 @@ struct TimerPageView: View {
                         Field.done.frame(height: height * doneFill)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .opacity(doneOpacity)
                     .allowsHitTesting(false)
 
                     Color(hex: 0xD8FFE0)
@@ -240,16 +244,14 @@ struct TimerPageView: View {
 
     private var fieldGradient: some View {
         Group {
-            if timer.mode == .done && pulling {
-                Field.idle
-            } else if (timer.mode == .set || timer.mode == .done) && lift > 0 {
+            if timer.mode == .set && lift > 0 {
                 Field.lifting(accent: accent, lift: lift)
             } else {
                 switch timer.mode {
                 case .set: Field.idle
                 case .running: Field.running(accent: accent, progress: timer.progress)
                 case .paused: Field.paused
-                case .done: Field.running(accent: accent, progress: 1)
+                case .done: Field.idle
                 }
             }
         }
@@ -315,11 +317,6 @@ struct TimerPageView: View {
     }
 
     private var pillText: String {
-        if timer.mode == .done, pulling, timer.totalSeconds > 0 {
-            let minutes = timer.totalSeconds / 60
-            let seconds = timer.totalSeconds % 60
-            return "\(minutes):" + String(format: "%02d", seconds)
-        }
         return timer.timeText
     }
 
@@ -411,7 +408,10 @@ struct TimerPageView: View {
                     } else {
                         target = .field
                     }
-                    // Holding the pill (no movement) opens direct time entry.
+                    if target == .pill, timer.mode == .done {
+                        resetCompletedTimerFromPill()
+                        swallowedCompletionResetGesture = true
+                    }
                     if target == .pill, timer.mode == .set {
                         holdTask?.cancel()
                         holdTask = Task {
@@ -451,7 +451,7 @@ struct TimerPageView: View {
                 if target == .deleteZone, dy < 0 {
                     // Card lifts off the trash button, 1:1 with the finger.
                     deleteReveal = min(1, Double(-dy) / 130)
-                } else if target == .pill, (timer.mode == .set || timer.mode == .done), dy < 0 {
+                } else if target == .pill, timer.mode == .set, dy < 0 {
                     applyPillDrag(dy: dy, height: height)
                 } else {
                     if pulling { pulling = false; pullFraction = 0 }
@@ -484,6 +484,8 @@ struct TimerPageView: View {
                 let endedAxis = axis
                 let endedTarget = target
                 let started = gestureStartTime
+                let resetStartedFromDone = swallowedCompletionResetGesture
+                swallowedCompletionResetGesture = false
                 gestureStart = nil
                 axis = nil
 
@@ -492,6 +494,7 @@ struct TimerPageView: View {
                 let isTap = hypot(dx, dy) < 10 && Date.now.timeIntervalSince(started) < 0.4
 
                 if isTap {
+                    if resetStartedFromDone { return }
                     handleTap(target: endedTarget)
                     return
                 }
@@ -521,16 +524,8 @@ struct TimerPageView: View {
                     if shouldStart {
                         pullFraction = 1
                         lift = 1
-                        doneFill = 0
+                        doneOpacity = 0
                         commitStart()
-                    } else if timer.mode == .done {
-                        pulling = false
-                        pullFraction = 0
-                        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
-                            lift = 0
-                            doneFill = 1
-                        }
-                        return
                     }
                     pulling = false
                     pullFraction = 0
@@ -563,14 +558,11 @@ struct TimerPageView: View {
                     Haptics.impact(.medium)
                 }
             } else {
+                if wasSnapped {
+                    Haptics.impact(.light)
+                }
                 pullFraction = min(1, raw)
                 lift = pullFraction // the field tints as the pill climbs
-            }
-            if timer.mode == .done, doneFill > 0 {
-                completionFlash = false
-                withAnimation(.easeInOut(duration: 0.16)) {
-                    doneFill = 0
-                }
             }
         } else {
             // Nothing to start yet — heavy resistance, clearly not going anywhere.
@@ -582,7 +574,7 @@ struct TimerPageView: View {
     /// starting is the pill's job — the field only lifts to resume/re-run.
     private func applyVerticalPreview(dy: CGFloat) {
         let mode = timer.mode
-        if dy < 0, mode == .paused || mode == .done {
+        if dy < 0, mode == .paused {
             lift = min(1, -dy / 160)
         }
     }
@@ -615,9 +607,6 @@ struct TimerPageView: View {
             Haptics.impact(.medium)
         case .paused:
             store.start(index)
-            Haptics.impact(.medium)
-        case .done:
-            store.runAgain(index)
             Haptics.impact(.medium)
         default:
             break
@@ -724,7 +713,9 @@ struct TimerPageView: View {
     // MARK: - Completion animation
 
     private func syncCompletionState() {
-        doneFill = timer.mode == .done ? 1 : 0
+        let isDone = timer.mode == .done
+        doneFill = isDone ? 1 : 0
+        doneOpacity = isDone ? 1 : 0
         completionFlash = false
     }
 
@@ -732,29 +723,37 @@ struct TimerPageView: View {
         if mode == .done {
             runCompletionAnimation()
         } else {
+            if completionResetInProgress { return }
             completionFlash = false
             doneFill = 0
+            doneOpacity = 0
         }
     }
 
     private func runCompletionAnimation() {
+        completionResetInProgress = false
         doneFill = 0
+        doneOpacity = 1
         completionFlash = false
         withAnimation(.easeInOut(duration: 0.72)) {
             doneFill = 1
         }
+    }
+
+    private func resetCompletedTimerFromPill() {
+        completionResetInProgress = true
+        doneFill = 1
+        doneOpacity = 1
+        completionFlash = false
+        store.reset(index)
+        withAnimation(.easeInOut(duration: 0.72)) { doneOpacity = 0 }
         Task {
-            try? await Task.sleep(nanoseconds: 520_000_000)
+            try? await Task.sleep(nanoseconds: 760_000_000)
             await MainActor.run {
-                withAnimation(.easeOut(duration: 0.12)) {
-                    completionFlash = true
-                }
-            }
-            try? await Task.sleep(nanoseconds: 140_000_000)
-            await MainActor.run {
-                withAnimation(.easeInOut(duration: 0.34)) {
-                    completionFlash = false
-                }
+                completionResetInProgress = false
+                completionFlash = false
+                doneFill = 0
+                doneOpacity = 0
             }
         }
     }

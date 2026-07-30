@@ -27,6 +27,7 @@ final class TimerStore {
         Color(hex: 0xFF8360), // orange
     ]
     private let saveKey = "metra.timers"
+    private var lastLocalSaveAt = Date.distantPast
     private let demoKey = "metra.hasSeenDemo"
     private let launchCountKey = "metra.launchCount"
     private let lastLaunchKey = "metra.lastLaunch"
@@ -66,6 +67,7 @@ final class TimerStore {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
         SharedTimerStorage.save(timers)
+        lastLocalSaveAt = Date()
         if syncLiveActivity {
             Task {
                 await MetraLiveActivityCoordinator.sync(timers: timers)
@@ -84,14 +86,29 @@ final class TimerStore {
             SharedTimerStorage.save(timers)
             return
         }
+
+        var changed = false
         for snapshot in shared {
-            guard let index = timers.firstIndex(where: { $0.id == snapshot.id }),
+            guard snapshot.updatedAt > lastLocalSaveAt,
+                  let index = timers.firstIndex(where: { $0.id == snapshot.id }),
                   let mode = TimerMode(rawValue: snapshot.mode) else { continue }
-            timers[index].name = snapshot.name
-            timers[index].mode = mode
-            timers[index].totalSeconds = snapshot.totalSeconds
-            timers[index].remainingSeconds = snapshot.remainingSeconds
-            timers[index].endAt = snapshot.endAt
+
+            if timers[index].name != snapshot.name
+                || timers[index].mode != mode
+                || timers[index].totalSeconds != snapshot.totalSeconds
+                || timers[index].remainingSeconds != snapshot.remainingSeconds
+                || timers[index].endAt != snapshot.endAt {
+                timers[index].name = snapshot.name
+                timers[index].mode = mode
+                timers[index].totalSeconds = snapshot.totalSeconds
+                timers[index].remainingSeconds = snapshot.remainingSeconds
+                timers[index].endAt = snapshot.endAt
+                changed = true
+            }
+        }
+
+        if changed {
+            save(syncLiveActivity: false)
         }
     }
 

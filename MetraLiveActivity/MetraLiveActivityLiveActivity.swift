@@ -27,51 +27,81 @@ struct MetraLiveActivityLiveActivity: Widget {
             MetraLiveActivityView(context: context)
                 .activityBackgroundTint(.clear)
                 .activitySystemActionForegroundColor(.primary)
+                .widgetURL(metraTimerURL(timerID: context.attributes.timerID))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(context.state.name.uppercased())
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .tracking(1.1)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Text(context.state.mode == "running" ? "RUNNING" : "PAUSED")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .tracking(1)
-                            .foregroundStyle(.secondary)
-                    }
+                    islandAction(
+                        systemName: context.state.mode == "running" ? "pause.fill" : "play.fill",
+                        intent: ToggleTimerIntent(timerID: context.attributes.timerID)
+                    )
+                    .frame(width: 56, height: 56, alignment: .center)
+                    .padding(.leading, 0)
+                    .animation(nil, value: context.state.mode)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    timerText(context.state)
-                        .font(.system(size: 22, weight: .medium, design: .rounded))
-                        .monospacedDigit()
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 10) {
-                        Button(intent: ToggleTimerIntent(timerID: context.attributes.timerID)) {
-                            Image(systemName: context.state.mode == "running" ? "pause.fill" : "play.fill")
-                        }
-                        Button(intent: ResetTimerIntent(timerID: context.attributes.timerID)) {
-                            Image(systemName: "arrow.counterclockwise")
-                        }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .tint(.primary)
+                    islandTimerLabel(context.state)
+                        .frame(width: 88, alignment: .trailing)
+                        .padding(.trailing, 12)
+                        .animation(nil, value: context.state.mode)
                 }
             } compactLeading: {
-                Image(systemName: context.state.mode == "running" ? "timer" : "pause.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                EmptyView()
             } compactTrailing: {
                 timerText(context.state)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .minimumScaleFactor(0.75)
+                    .frame(width: 52, alignment: .trailing)
             } minimal: {
-                Image(systemName: "timer")
-                    .font(.system(size: 12, weight: .semibold))
+                timerText(context.state)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
             }
             .keylineTint(Color(hex: 0xFF8360))
+            .widgetURL(metraTimerURL(timerID: context.attributes.timerID))
+        }
+    }
+
+    private func islandAction<I: LiveActivityIntent>(systemName: String, intent: I) -> some View {
+        Button(intent: intent) {
+            Image(systemName: systemName)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(.black)
+                .transition(.identity)
+                .contentTransition(.identity)
+                .frame(width: 48, height: 48, alignment: .center)
+                .background(.white, in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func islandTimerLabel(_ state: MetraLiveActivityAttributes.ContentState) -> some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            ZStack(alignment: .trailing) {
+                Text("99:00")
+                    .hidden()
+                timerText(state)
+                    .transition(.identity)
+                    .contentTransition(.identity)
+                    .lineLimit(1)
+                    .offset(x: state.mode == "running" ? 27 : 0)
+            }
+            .animation(nil, value: state.mode)
+            .frame(width: 88, alignment: .trailing)
+            .font(.system(size: 28, weight: .medium, design: .rounded))
+            .monospacedDigit()
+            .minimumScaleFactor(0.68)
+
+            Text(state.name.uppercased())
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .tracking(1)
+                .foregroundStyle(.secondary)
+                .contentTransition(.identity)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .minimumScaleFactor(0.65)
+                .frame(width: 88, alignment: .trailing)
         }
     }
 
@@ -97,45 +127,56 @@ struct MetraLiveActivityView: View {
     var body: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(context.state.name.uppercased())
+                Text(lockScreenTitle)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .tracking(1.1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.white.opacity(0.58))
                     .lineLimit(1)
+                    .truncationMode(.tail)
 
                 timerText
                     .font(.system(size: 36, weight: .medium, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.white)
                     .minimumScaleFactor(0.65)
             }
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 8) {
-                Button(intent: ToggleTimerIntent(timerID: context.attributes.timerID)) {
-                    Image(systemName: context.state.mode == "running" ? "pause.fill" : "play.fill")
-                        .frame(width: 30, height: 30)
-                }
-                Button(intent: ResetTimerIntent(timerID: context.attributes.timerID)) {
-                    Image(systemName: "arrow.counterclockwise")
-                        .frame(width: 30, height: 30)
-                }
+            Button(intent: ToggleTimerIntent(timerID: context.attributes.timerID)) {
+                Image(systemName: context.state.mode == "running" ? "pause.fill" : "play.fill")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 42, height: 42)
+                    .background(.white, in: Circle())
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+            .buttonStyle(.plain)
         }
         .padding(16)
         .background {
             RoundedRectangle(cornerRadius: 24)
-                .fill(.background)
+                .fill(Color.black)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                }
                 .overlay(alignment: .top) {
                     LinearGradient(
-                        colors: [Color(hex: 0xFF8360).opacity(0.2), .clear],
+                        colors: [Color.white.opacity(0.08), .clear],
                         startPoint: .top,
-                        endPoint: .bottom
+                        endPoint: .center
                     )
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
                 }
+        }
+    }
+
+    private var lockScreenTitle: String {
+        let name = context.state.name.uppercased()
+        switch context.state.mode {
+        case "paused": return "\(name) · PAUSED"
+        case "done": return "\(name) · COMPLETE"
+        default: return name
         }
     }
 

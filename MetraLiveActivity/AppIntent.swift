@@ -6,11 +6,16 @@
 import ActivityKit
 import AppIntents
 import Foundation
+import UserNotifications
 import WidgetKit
 
 let metraAppGroupID = "group.com.plaendesignco.Metra"
 let metraSharedTimersKey = "metra.shared.timers"
 let metraWidgetKind = "MetraTimerWidget"
+
+func metraTimerURL(timerID: String) -> URL? {
+    URL(string: "metra://timer/\(timerID)")
+}
 
 struct SharedTimerSnapshot: Codable, Identifiable, Hashable {
     var id: UUID
@@ -60,12 +65,29 @@ enum SharedTimerStorage {
         mutate(&snapshots[index])
         snapshots[index].updatedAt = Date()
         save(snapshots)
+        syncNotification(for: snapshots[index])
         return snapshots[index]
+    }
+
+    private static func syncNotification(for snapshot: SharedTimerSnapshot) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [snapshot.id.uuidString])
+
+        guard snapshot.mode == "running", let endAt = snapshot.endAt else { return }
+        let content = UNMutableNotificationContent()
+        content.title = snapshot.name
+        content.body = "Time's up."
+        content.sound = .default
+
+        let interval = max(1, endAt.timeIntervalSinceNow)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+        let request = UNNotificationRequest(identifier: snapshot.id.uuidString, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
     }
 }
 
 struct ToggleTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Pause or Resume Timer"
+    static var openAppWhenRun = false
 
     @Parameter(title: "Timer ID")
     var timerID: String
@@ -95,6 +117,7 @@ struct ToggleTimerIntent: LiveActivityIntent {
 
 struct ResetTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Reset Timer"
+    static var openAppWhenRun = false
 
     @Parameter(title: "Timer ID")
     var timerID: String

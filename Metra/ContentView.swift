@@ -68,6 +68,7 @@ struct ContentView: View {
         .task {
             Notifications.requestAuthorization()
             while !Task.isCancelled {
+                store.mergeSharedSnapshots()
                 store.tick()
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
@@ -77,6 +78,9 @@ struct ContentView: View {
                 store.mergeSharedSnapshots()
                 store.tick()
             }
+        }
+        .onOpenURL { url in
+            openTimer(url)
         }
     }
 
@@ -120,6 +124,23 @@ struct ContentView: View {
         store.addTimer()
         settle(store.timers.count - 1)
         Haptics.impact(.light)
+    }
+
+    private func openTimer(_ url: URL) {
+        guard url.scheme == "metra",
+              url.host == "timer",
+              let idString = url.pathComponents.dropFirst().first,
+              let id = UUID(uuidString: idString),
+              let index = store.timers.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+
+        showTour = false
+        store.mergeSharedSnapshots()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+            currentPage = index
+            dragX = 0
+        }
     }
 }
 
