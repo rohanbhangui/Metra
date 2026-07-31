@@ -108,7 +108,7 @@ final class TimerStore {
         }
 
         if changed {
-            save(syncLiveActivity: false)
+            save(syncLiveActivity: true)
         }
     }
 

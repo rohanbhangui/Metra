@@ -52,7 +52,6 @@ enum SharedTimerStorage {
     static func save(_ snapshots: [SharedTimerSnapshot]) {
         guard let data = try? JSONEncoder().encode(snapshots) else { return }
         defaults?.set(data, forKey: metraSharedTimersKey)
-        WidgetCenter.shared.reloadTimelines(ofKind: metraWidgetKind)
     }
 
     static func firstActiveTimer() -> SharedTimerSnapshot? {
@@ -85,6 +84,25 @@ enum SharedTimerStorage {
     }
 }
 
+
+enum TimerIntentActions {
+    static func toggle(timerID: String) async {
+        guard let id = UUID(uuidString: timerID) else { return }
+        guard let snapshot = SharedTimerStorage.updateTimer(id: id, mutate: { timer in
+            if timer.mode == "running" {
+                timer.remainingSeconds = timer.activeRemainingSeconds
+                timer.endAt = nil
+                timer.mode = "paused"
+            } else if timer.mode == "paused", timer.remainingSeconds > 0 {
+                timer.endAt = Date().addingTimeInterval(Double(timer.remainingSeconds))
+                timer.mode = "running"
+            }
+        }) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: metraWidgetKind)
+        await MetraActivityUpdater.update(snapshot)
+    }
+}
+
 struct ToggleTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Pause or Resume Timer"
     static var openAppWhenRun = false
@@ -99,18 +117,7 @@ struct ToggleTimerIntent: LiveActivityIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        guard let id = UUID(uuidString: timerID) else { return .result() }
-        guard let snapshot = SharedTimerStorage.updateTimer(id: id, mutate: { timer in
-            if timer.mode == "running" {
-                timer.remainingSeconds = timer.activeRemainingSeconds
-                timer.endAt = nil
-                timer.mode = "paused"
-            } else if timer.mode == "paused", timer.remainingSeconds > 0 {
-                timer.endAt = Date().addingTimeInterval(Double(timer.remainingSeconds))
-                timer.mode = "running"
-            }
-        }) else { return .result() }
-        await MetraActivityUpdater.update(snapshot)
+        await TimerIntentActions.toggle(timerID: timerID)
         return .result()
     }
 }
@@ -151,7 +158,7 @@ enum MetraActivityUpdater {
                 endAt: snapshot.endAt,
                 updatedAt: Date()
             ),
-            staleDate: snapshot.endAt
+            staleDate: nil
         )
     }
 

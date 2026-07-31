@@ -39,6 +39,7 @@ struct ToggleTimerIntent: LiveActivityIntent {
             })
         }
         guard let snapshot else { return .result() }
+        WidgetCenter.shared.reloadTimelines(ofKind: "MetraTimerWidget")
         await AppIntentActivityUpdater.update(snapshot)
         return .result()
     }
@@ -89,7 +90,6 @@ private enum AppIntentTimerStorage {
         guard let data = try? JSONEncoder().encode(snapshots) else { return }
         SharedTimerStorage.defaults?.set(data, forKey: "metra.shared.timers")
         saveAppTimers(from: snapshots)
-        WidgetCenter.shared.reloadTimelines(ofKind: "MetraTimerWidget")
     }
 
     private static func saveAppTimers(from snapshots: [SharedTimerSnapshot]) {
@@ -140,7 +140,7 @@ private enum AppIntentActivityUpdater {
                 endAt: snapshot.endAt,
                 updatedAt: Date()
             ),
-            staleDate: snapshot.endAt
+            staleDate: nil
         )
     }
 

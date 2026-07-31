@@ -87,7 +87,7 @@ enum MetraLiveActivityCoordinator {
             endAt: active.endAt,
             updatedAt: Date()
         )
-        let content = ActivityContent(state: state, staleDate: active.endAt)
+        let content = ActivityContent(state: state, staleDate: nil)
 
         if let existing = Activity<MetraLiveActivityAttributes>.activities.first(where: { $0.attributes.timerID == active.id.uuidString }) {
             await existing.update(content)
