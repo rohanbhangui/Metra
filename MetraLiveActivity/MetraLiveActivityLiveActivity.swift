@@ -32,7 +32,7 @@ struct MetraLiveActivityLiveActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     islandAction(
-                        systemName: context.state.mode == "running" ? "pause.fill" : "play.fill",
+                        systemName: context.state.mode == "running" ? "pause.fill" : context.state.mode == "done" ? "arrow.counterclockwise" : "play.fill",
                         intent: ToggleTimerIntent(timerID: context.attributes.timerID)
                     )
                     .frame(width: 56, height: 56, alignment: .center)
@@ -145,7 +145,7 @@ struct MetraLiveActivityView: View {
             Spacer(minLength: 8)
 
             Button(intent: ToggleTimerIntent(timerID: context.attributes.timerID)) {
-                Image(systemName: context.state.mode == "running" ? "pause.fill" : "play.fill")
+                Image(systemName: context.state.mode == "running" ? "pause.fill" : context.state.mode == "done" ? "arrow.counterclockwise" : "play.fill")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(buttonIcon)
                     .frame(width: 42, height: 42)

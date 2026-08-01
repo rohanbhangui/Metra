@@ -96,6 +96,10 @@ enum TimerIntentActions {
             } else if timer.mode == "paused", timer.remainingSeconds > 0 {
                 timer.endAt = Date().addingTimeInterval(Double(timer.remainingSeconds))
                 timer.mode = "running"
+            } else if timer.mode == "done" {
+                timer.remainingSeconds = timer.totalSeconds
+                timer.endAt = Date().addingTimeInterval(Double(timer.totalSeconds))
+                timer.mode = "running"
             }
         }) else { return }
         WidgetCenter.shared.reloadTimelines(ofKind: metraWidgetKind)

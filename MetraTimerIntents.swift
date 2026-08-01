@@ -35,6 +35,10 @@ struct ToggleTimerIntent: LiveActivityIntent {
                 } else if timer.mode == TimerMode.paused.rawValue, timer.remainingSeconds > 0 {
                     timer.endAt = Date().addingTimeInterval(Double(timer.remainingSeconds))
                     timer.mode = TimerMode.running.rawValue
+                } else if timer.mode == TimerMode.done.rawValue {
+                    timer.remainingSeconds = timer.totalSeconds
+                    timer.endAt = Date().addingTimeInterval(Double(timer.totalSeconds))
+                    timer.mode = TimerMode.running.rawValue
                 }
             })
         }
