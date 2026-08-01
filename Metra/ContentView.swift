@@ -87,6 +87,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSettings) {
             SettingsView(appearanceRaw: $appearanceRaw)
+                .preferredColorScheme(MetraAppearance(rawValue: appearanceRaw)?.colorScheme)
         }
         .onChange(of: appearanceRaw) { _, _ in
             WidgetCenter.shared.reloadAllTimelines()
