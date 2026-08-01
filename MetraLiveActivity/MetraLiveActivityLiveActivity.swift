@@ -54,11 +54,13 @@ struct MetraLiveActivityLiveActivity: Widget {
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
                     .frame(width: 52, alignment: .center)
+                    .offset(y: 1)
             } minimal: {
                 timerText(context.state)
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .multilineTextAlignment(.center)
+                    .offset(y: 1)
             }
             .keylineTint(Color(hex: 0xFF8360))
             .widgetURL(metraTimerURL(timerID: context.attributes.timerID))
@@ -99,7 +101,6 @@ struct MetraLiveActivityLiveActivity: Widget {
                 .contentTransition(.identity)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .minimumScaleFactor(0.65)
                 .frame(width: 104, alignment: .trailing)
         }
     }

@@ -106,6 +106,8 @@ enum Field {
         startPoint: .top, endPoint: .bottom
     )
 
+    static let breakAccent = Color(hex: 0x38C7CF)
+
     static let addPage = LinearGradient(
         stops: [
             .init(color: Color(hex: 0xE2DFDC), location: 0),
@@ -160,13 +162,15 @@ func timerFraction(_ timer: PomodoroTimer, pullFraction: Double) -> Double {
     case .done:
         return 0
     case .running:
-        guard timer.totalSeconds > 0 else { return 0 }
+        let total = timer.activeTotalSeconds
+        guard total > 0 else { return 0 }
         if let endAt = timer.endAt {
-            return max(0, min(1, endAt.timeIntervalSinceNow / Double(timer.totalSeconds)))
+            return max(0, min(1, endAt.timeIntervalSinceNow / Double(total)))
         }
-        return Double(timer.remainingSeconds) / Double(timer.totalSeconds)
+        return Double(timer.remainingSeconds) / Double(total)
     case .paused:
-        return timer.totalSeconds > 0 ? Double(timer.remainingSeconds) / Double(timer.totalSeconds) : 0
+        let total = timer.activeTotalSeconds
+        return total > 0 ? Double(timer.remainingSeconds) / Double(total) : 0
     }
 }
 

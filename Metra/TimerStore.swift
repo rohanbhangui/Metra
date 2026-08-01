@@ -147,6 +147,18 @@ final class TimerStore {
         save()
     }
 
+    func startBreak(_ i: Int, minutes: Int = 5) {
+        guard timers.indices.contains(i), timers[i].mode == .done else { return }
+        let seconds = minutes == 5 ? PomodoroTimer.breakSeconds : max(1, minutes) * 60
+        timers[i].isBreak = true
+        timers[i].remainingSeconds = seconds
+        let end = Date().addingTimeInterval(Double(seconds))
+        timers[i].endAt = end
+        timers[i].mode = .running
+        Notifications.schedule(id: timers[i].id, name: "\(timers[i].name) break", at: end)
+        save()
+    }
+
     func pause(_ i: Int) {
         guard timers.indices.contains(i), timers[i].mode == .running else { return }
         if let end = timers[i].endAt {
@@ -161,6 +173,7 @@ final class TimerStore {
     /// `done → running`, re-runs the same length.
     func runAgain(_ i: Int) {
         guard timers.indices.contains(i) else { return }
+        timers[i].isBreak = false
         timers[i].remainingSeconds = timers[i].totalSeconds
         start(i)
     }
@@ -168,6 +181,7 @@ final class TimerStore {
     /// Hard reset to the original set length (the header `↺` button).
     func reset(_ i: Int) {
         guard timers.indices.contains(i) else { return }
+        timers[i].isBreak = false
         timers[i].remainingSeconds = timers[i].totalSeconds
         timers[i].mode = .set
         timers[i].endAt = nil
@@ -178,6 +192,7 @@ final class TimerStore {
     /// Clear to 0:00 (swipe down from paused / done).
     func clear(_ i: Int) {
         guard timers.indices.contains(i) else { return }
+        timers[i].isBreak = false
         timers[i].totalSeconds = 0
         timers[i].remainingSeconds = 0
         timers[i].mode = .set
@@ -194,6 +209,7 @@ final class TimerStore {
             ? currentMinutes + 5
             : ((currentMinutes / 5) + 1) * 5
         let clampedMinutes = min(99, minutes)
+        timers[i].isBreak = false
         timers[i].totalSeconds = clampedMinutes * 60
         timers[i].remainingSeconds = clampedMinutes * 60
         timers[i].mode = .set
@@ -205,6 +221,7 @@ final class TimerStore {
     func setDuration(_ i: Int, minutes: Int) {
         guard timers.indices.contains(i) else { return }
         let m = max(0, min(99, minutes))
+        timers[i].isBreak = false
         timers[i].totalSeconds = m * 60
         timers[i].remainingSeconds = m * 60
         timers[i].mode = .set

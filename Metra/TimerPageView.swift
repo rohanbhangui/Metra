@@ -114,6 +114,8 @@ struct TimerPageView: View {
                     .font(.system(size: 13, weight: .medium, design: .monospaced))
                     .tracking(1.5)
                     .foregroundStyle(Field.headerLabel)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                     .overlay(alignment: .bottom) { nameUnderline.offset(y: 3) }
                     .onTapGesture {
                         editingText = timer.name
@@ -223,6 +225,15 @@ struct TimerPageView: View {
                         .blendMode(.plusLighter)
                         .allowsHitTesting(false)
 
+                    if showsBreakButton {
+                        VStack {
+                            breakButton
+                                .padding(.top, 18)
+                            Spacer(minLength: 0)
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     pill
                         .offset(y: top + demoOffset)
                         .allowsHitTesting(isEditingTime) // interactive only as a text field
@@ -249,12 +260,42 @@ struct TimerPageView: View {
             } else {
                 switch timer.mode {
                 case .set: Field.idle
-                case .running: Field.running(accent: accent, progress: timer.progress)
-                case .paused: Field.paused
+                case .running:
+                    Field.running(accent: timer.isBreak ? Field.breakAccent : accent, progress: timer.progress)
+                case .paused:
+                    timer.isBreak ? Field.running(accent: Field.breakAccent, progress: timer.progress) : Field.paused
                 case .done: Field.idle
                 }
             }
         }
+    }
+
+    private var showsBreakButton: Bool {
+        timer.mode == .done && !timer.isBreak
+    }
+
+    private var breakButton: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.28)) {
+                doneOpacity = 0
+            }
+            store.startBreak(index, minutes: 5)
+            Haptics.impact(.medium)
+        } label: {
+            Text("+5 MIN BREAK")
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .tracking(1.1)
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background(.black.opacity(0.18), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Start 5 minute break")
     }
 
     private var pill: some View {
@@ -381,7 +422,7 @@ struct TimerPageView: View {
         case .paused:
             return "tap to resume"
         case .done:
-            return "swipe up to run it again · ↺ to reset"
+            return timer.isBreak ? "↺ resets to the original timer" : "take a short break · ↺ to reset"
         }
     }
 
