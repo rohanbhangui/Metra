@@ -8,6 +8,9 @@
 
 import SwiftUI
 import CoreText
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - App font
 
@@ -59,17 +62,34 @@ extension Color {
             opacity: opacity
         )
     }
+
+    /// A light/dark color that still respects `.preferredColorScheme` in previews and settings.
+    static func adaptive(light: UInt, dark: UInt, opacity: Double = 1) -> Color {
+        #if canImport(UIKit)
+        Color(UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255,
+                alpha: opacity
+            )
+        })
+        #else
+        Color(hex: light, opacity: opacity)
+        #endif
+    }
 }
 
 /// Colors, gradients and layout constants for the timer field.
 enum Field {
     // MARK: Static colors
-    static let appBackground = Color(hex: 0xF4F2F0)
-    static let headerLabel = Color(hex: 0x9D9791)
-    static let hintText = Color(hex: 0x8A847E)
-    static let resetIcon = Color(hex: 0x6F6B66)
-    static let ink = Color(hex: 0x1B1B1D)
-    static let nearWhite = Color(hex: 0xFFFDFC)
+    static let appBackground = Color.adaptive(light: 0xF4F2F0, dark: 0x101012)
+    static let headerLabel = Color.adaptive(light: 0x9D9791, dark: 0x8D8782)
+    static let hintText = Color.adaptive(light: 0x8A847E, dark: 0xAAA39D)
+    static let resetIcon = Color.adaptive(light: 0x6F6B66, dark: 0xC7C1BC)
+    static let ink = Color.adaptive(light: 0x1B1B1D, dark: 0xF2F0ED)
+    static let nearWhite = Color.adaptive(light: 0xFFFDFC, dark: 0x111113)
 
     // MARK: Layout
     static let cornerRadius: CGFloat = 30
@@ -80,19 +100,19 @@ enum Field {
     // MARK: Static gradients
     static let idle = LinearGradient(
         stops: [
-            .init(color: Color(hex: 0xCFCAC5), location: 0),
-            .init(color: Color(hex: 0xE3DFDB), location: 0.45),
-            .init(color: Color(hex: 0xF7F5F3), location: 1),
+            .init(color: Color.adaptive(light: 0xCFCAC5, dark: 0x333236), location: 0),
+            .init(color: Color.adaptive(light: 0xE3DFDB, dark: 0x242427), location: 0.45),
+            .init(color: Color.adaptive(light: 0xF7F5F3, dark: 0x151517), location: 1),
         ],
         startPoint: .top, endPoint: .bottom
     )
 
     static let paused = LinearGradient(
         stops: [
-            .init(color: Color(hex: 0xA8A5A2), location: 0),
-            .init(color: Color(hex: 0xC4C1BF), location: 0.20),
-            .init(color: Color(hex: 0xE4E2E1), location: 0.60),
-            .init(color: Color(hex: 0xF6F5F5), location: 0.90),
+            .init(color: Color.adaptive(light: 0xA8A5A2, dark: 0x3A393D), location: 0),
+            .init(color: Color.adaptive(light: 0xC4C1BF, dark: 0x302F33), location: 0.20),
+            .init(color: Color.adaptive(light: 0xE4E2E1, dark: 0x242428), location: 0.60),
+            .init(color: Color.adaptive(light: 0xF6F5F5, dark: 0x161619), location: 0.90),
         ],
         startPoint: .top, endPoint: .bottom
     )
@@ -110,9 +130,9 @@ enum Field {
 
     static let addPage = LinearGradient(
         stops: [
-            .init(color: Color(hex: 0xE2DFDC), location: 0),
-            .init(color: Color(hex: 0xEEECEA), location: 0.5),
-            .init(color: Color(hex: 0xF7F5F3), location: 1),
+            .init(color: Color.adaptive(light: 0xE2DFDC, dark: 0x2E2D31), location: 0),
+            .init(color: Color.adaptive(light: 0xEEECEA, dark: 0x222226), location: 0.5),
+            .init(color: Color.adaptive(light: 0xF7F5F3, dark: 0x151517), location: 1),
         ],
         startPoint: .top, endPoint: .bottom
     )
@@ -122,8 +142,8 @@ enum Field {
     /// Running field: the accent color drains toward white as time elapses.
     static func running(accent: Color, progress: Double) -> LinearGradient {
         let p = max(0, min(1, progress))
-        let stop1 = accent.mix(with: .white, by: p * 0.8)
-        let stop2 = accent.mix(with: .white, by: 1 - 0.55 * (1 - p * 0.9))
+        let stop1 = accent.mix(with: nearWhite, by: p * 0.8)
+        let stop2 = accent.mix(with: nearWhite, by: 1 - 0.55 * (1 - p * 0.9))
         let loc2 = 0.20 + p * 0.30
         let loc3 = min(0.98, 0.75 + p * 0.20)
         return LinearGradient(
@@ -142,9 +162,9 @@ enum Field {
         let l = max(0, min(1, lift))
         return LinearGradient(
             stops: [
-                .init(color: accent.mix(with: Color(hex: 0xCFCAC5), by: 1 - l * 0.7), location: 0),
-                .init(color: Color(hex: 0xE9E5E2), location: 0.45),
-                .init(color: Color(hex: 0xF9F8F7), location: 1),
+                .init(color: accent.mix(with: Color.adaptive(light: 0xCFCAC5, dark: 0x333236), by: 1 - l * 0.7), location: 0),
+                .init(color: Color.adaptive(light: 0xE9E5E2, dark: 0x242427), location: 0.45),
+                .init(color: Color.adaptive(light: 0xF9F8F7, dark: 0x151517), location: 1),
             ],
             startPoint: .top, endPoint: .bottom
         )

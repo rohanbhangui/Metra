@@ -122,6 +122,7 @@ struct MetraLiveActivityLiveActivity: Widget {
 }
 
 struct MetraLiveActivityView: View {
+    @Environment(\.colorScheme) private var systemColorScheme
     let context: ActivityViewContext<MetraLiveActivityAttributes>
 
     var body: some View {
@@ -130,14 +131,14 @@ struct MetraLiveActivityView: View {
                 Text(lockScreenTitle)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .tracking(1.1)
-                    .foregroundStyle(Color.white.opacity(0.58))
+                    .foregroundStyle(secondaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 timerText
                     .font(.system(size: 36, weight: .medium, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.white)
+                    .foregroundStyle(primaryText)
                     .minimumScaleFactor(0.65)
             }
 
@@ -146,29 +147,65 @@ struct MetraLiveActivityView: View {
             Button(intent: ToggleTimerIntent(timerID: context.attributes.timerID)) {
                 Image(systemName: context.state.mode == "running" ? "pause.fill" : "play.fill")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(buttonIcon)
                     .frame(width: 42, height: 42)
-                    .background(.white, in: Circle())
+                    .background(buttonFill, in: Circle())
             }
             .buttonStyle(.plain)
         }
         .padding(16)
         .background {
             RoundedRectangle(cornerRadius: 24)
-                .fill(Color.black)
+                .fill(lockScreenFill)
                 .overlay {
                     RoundedRectangle(cornerRadius: 24)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(lockScreenStroke, lineWidth: 1)
                 }
                 .overlay(alignment: .top) {
                     LinearGradient(
-                        colors: [Color.white.opacity(0.08), .clear],
+                        colors: [lockScreenHighlight, .clear],
                         startPoint: .top,
                         endPoint: .center
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                 }
         }
+    }
+
+    private var resolvedColorScheme: ColorScheme {
+        MetraWidgetAppearance.colorScheme(system: systemColorScheme)
+    }
+
+    private var isDarkMode: Bool {
+        resolvedColorScheme == .dark
+    }
+
+    private var primaryText: Color {
+        isDarkMode ? .white : Color(hex: 0x1B1B1D)
+    }
+
+    private var secondaryText: Color {
+        isDarkMode ? Color.white.opacity(0.58) : Color(hex: 0x8A847E)
+    }
+
+    private var buttonFill: Color {
+        isDarkMode ? .white : Color(hex: 0x1B1B1D)
+    }
+
+    private var buttonIcon: Color {
+        isDarkMode ? .black : .white
+    }
+
+    private var lockScreenFill: Color {
+        isDarkMode ? .black : Color(hex: 0xF4F2F0)
+    }
+
+    private var lockScreenStroke: Color {
+        isDarkMode ? Color.white.opacity(0.10) : Color.white.opacity(0.72)
+    }
+
+    private var lockScreenHighlight: Color {
+        isDarkMode ? Color.white.opacity(0.08) : Color.white.opacity(0.66)
     }
 
     private var lockScreenTitle: String {

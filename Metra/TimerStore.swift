@@ -52,6 +52,7 @@ final class TimerStore {
         mergeSharedSnapshots()
         // Reconcile any timer that finished while the app was closed.
         tick(fireHaptics: false)
+        AppBlocking.sync(timers: timers)
     }
 
     /// The accent color of the timer at the given page index.
@@ -67,6 +68,7 @@ final class TimerStore {
             UserDefaults.standard.set(data, forKey: saveKey)
         }
         SharedTimerStorage.save(timers)
+        AppBlocking.sync(timers: timers)
         lastLocalSaveAt = Date()
         if syncLiveActivity {
             Task {

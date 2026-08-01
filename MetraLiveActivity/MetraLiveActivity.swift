@@ -12,6 +12,18 @@ struct TimerEntry: TimelineEntry {
     let timer: SharedTimerSnapshot?
 }
 
+enum MetraWidgetAppearance {
+    private static let appearanceKey = "metra.appearance"
+
+    static func colorScheme(system: ColorScheme) -> ColorScheme {
+        switch SharedTimerStorage.defaults?.string(forKey: appearanceKey) ?? "light" {
+        case "dark": return .dark
+        case "system": return system
+        default: return .light
+        }
+    }
+}
+
 struct TimerProvider: TimelineProvider {
     func placeholder(in context: Context) -> TimerEntry {
         TimerEntry(date: .now, timer: .previewRunning)
@@ -31,6 +43,7 @@ struct TimerProvider: TimelineProvider {
 
 struct MetraLiveActivityEntryView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var systemColorScheme
     var entry: TimerEntry
 
     var body: some View {
@@ -54,7 +67,7 @@ struct MetraLiveActivityEntryView: View {
                     Text(timer.name.uppercased())
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .tracking(1.2)
-                        .foregroundStyle(Color.white.opacity(0.58))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 8)
@@ -70,7 +83,7 @@ struct MetraLiveActivityEntryView: View {
                     Text(widgetTitle(for: timer))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .tracking(1.2)
-                        .foregroundStyle(Color.white.opacity(0.58))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Spacer(minLength: 8)
@@ -104,20 +117,44 @@ struct MetraLiveActivityEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
+    private var resolvedColorScheme: ColorScheme {
+        MetraWidgetAppearance.colorScheme(system: systemColorScheme)
+    }
+
+    private var isDarkMode: Bool {
+        resolvedColorScheme == .dark
+    }
+
+    private var primaryText: Color {
+        isDarkMode ? .white : Color(hex: 0x1B1B1D)
+    }
+
+    private var secondaryText: Color {
+        isDarkMode ? Color.white.opacity(0.58) : Color(hex: 0x8A847E)
+    }
+
+    private var buttonFill: Color {
+        isDarkMode ? .white : Color(hex: 0x1B1B1D)
+    }
+
+    private var buttonIcon: Color {
+        isDarkMode ? .black : .white
+    }
+
     @ViewBuilder
     private func timeView(_ timer: SharedTimerSnapshot) -> some View {
         if timer.mode == "running", let endAt = timer.endAt {
             Text(timerInterval: Date()...endAt, countsDown: true)
                 .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(primaryText)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
         } else {
             Text(timeText(timer.activeRemainingSeconds))
                 .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(primaryText)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
         }
@@ -141,9 +178,9 @@ struct MetraLiveActivityEntryView: View {
         Button(intent: intent) {
             Image(systemName: systemName)
                 .font(.system(size: iconSize, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(buttonIcon)
                 .frame(width: size, height: size)
-                .background(.white, in: Circle())
+                .background(buttonFill, in: Circle())
         }
         .buttonStyle(.plain)
     }
@@ -153,14 +190,14 @@ struct MetraLiveActivityEntryView: View {
             Text("METRA")
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .tracking(1.2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(secondaryText)
             Spacer(minLength: 0)
             Text("No active timer")
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(primaryText)
             Text("Start one in the app.")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(secondaryText)
         }
         .padding(.horizontal, family == .systemSmall ? 14 : 24)
         .padding(.vertical, family == .systemSmall ? 13 : 16)
@@ -177,12 +214,23 @@ struct MetraLiveActivityEntryView: View {
     }
 
     private var widgetBackground: some View {
-        Color.black
+        let base = isDarkMode ? Color.black : Color(hex: 0xF4F2F0)
+        let shine = isDarkMode ? Color.white.opacity(0.10) : Color.white.opacity(0.62)
+        let shade = isDarkMode ? Color.clear : Color(hex: 0xD8D2CC).opacity(0.28)
+
+        return base
             .overlay(alignment: .top) {
                 LinearGradient(
-                    colors: [Color.white.opacity(0.10), .clear],
+                    colors: [shine, .clear],
                     startPoint: .top,
                     endPoint: .center
+                )
+            }
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [.clear, shade],
+                    startPoint: .center,
+                    endPoint: .bottom
                 )
             }
     }

@@ -9,12 +9,15 @@
 //
 
 import SwiftUI
+import WidgetKit
 
 struct ContentView: View {
     @State private var store = TimerStore()
     @State private var currentPage = 0
     @State private var dragX: CGFloat = 0
     @State private var showTour = false
+    @State private var showSettings = false
+    @AppStorage("metra.appearance", store: UserDefaults(suiteName: "group.com.plaendesignco.Metra")) private var appearanceRaw = MetraAppearance.light.rawValue
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -82,6 +85,14 @@ struct ContentView: View {
         .onOpenURL { url in
             openTimer(url)
         }
+        .sheet(isPresented: $showSettings) {
+            SettingsView(appearanceRaw: $appearanceRaw)
+        }
+        .onChange(of: appearanceRaw) { _, _ in
+            WidgetCenter.shared.reloadAllTimelines()
+            Task { await MetraLiveActivityCoordinator.sync(timers: store.timers) }
+        }
+        .preferredColorScheme(MetraAppearance(rawValue: appearanceRaw)?.colorScheme)
     }
 
     /// Fixed bottom bar: page dots centered, "?" tour button bottom-left.
@@ -96,21 +107,30 @@ struct ContentView: View {
             )
 
             HStack {
-                Button {
+                bottomIconButton(systemName: "questionmark") {
                     withAnimation(.easeInOut(duration: 0.2)) { showTour = true }
-                } label: {
-                    Image(systemName: "questionmark")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Field.resetIcon)
-                        .frame(width: 32, height: 32)
-                        .background(Field.ink.opacity(0.07), in: Circle())
                 }
+
                 Spacer()
+
+                bottomIconButton(systemName: "gearshape") {
+                    showSettings = true
+                }
             }
             .padding(.horizontal, 16)
         }
         .padding(.top, 6)
         .padding(.bottom, 10)
+    }
+
+    private func bottomIconButton(systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Field.resetIcon)
+                .frame(width: 32, height: 32)
+                .background(Field.ink.opacity(0.07), in: Circle())
+        }
     }
 
     private func settle(_ page: Int) {
