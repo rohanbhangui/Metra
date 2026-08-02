@@ -92,19 +92,34 @@ final class TimerStore {
         var changed = false
         for snapshot in shared {
             guard snapshot.updatedAt > lastLocalSaveAt,
-                  let index = timers.firstIndex(where: { $0.id == snapshot.id }),
                   let mode = TimerMode(rawValue: snapshot.mode) else { continue }
 
-            if timers[index].name != snapshot.name
-                || timers[index].mode != mode
-                || timers[index].totalSeconds != snapshot.totalSeconds
-                || timers[index].remainingSeconds != snapshot.remainingSeconds
-                || timers[index].endAt != snapshot.endAt {
-                timers[index].name = snapshot.name
-                timers[index].mode = mode
-                timers[index].totalSeconds = snapshot.totalSeconds
-                timers[index].remainingSeconds = snapshot.remainingSeconds
-                timers[index].endAt = snapshot.endAt
+            if let index = timers.firstIndex(where: { $0.id == snapshot.id }) {
+                // Update existing timer from widget / Live Activity intent.
+                if timers[index].name != snapshot.name
+                    || timers[index].mode != mode
+                    || timers[index].totalSeconds != snapshot.totalSeconds
+                    || timers[index].remainingSeconds != snapshot.remainingSeconds
+                    || timers[index].endAt != snapshot.endAt {
+                    timers[index].name = snapshot.name
+                    timers[index].mode = mode
+                    timers[index].totalSeconds = snapshot.totalSeconds
+                    timers[index].remainingSeconds = snapshot.remainingSeconds
+                    timers[index].endAt = snapshot.endAt
+                    changed = true
+                }
+            } else {
+                // New timer created by a Siri intent — import it.
+                let newTimer = PomodoroTimer(
+                    id: snapshot.id,
+                    name: snapshot.name,
+                    colorIndex: Int.random(in: 0..<Self.accents.count),
+                    mode: mode,
+                    totalSeconds: snapshot.totalSeconds,
+                    remainingSeconds: snapshot.remainingSeconds,
+                    endAt: snapshot.endAt
+                )
+                timers.append(newTimer)
                 changed = true
             }
         }
@@ -171,6 +186,17 @@ final class TimerStore {
             timers[i].remainingSeconds = displayedRemainingSeconds(until: end)
         }
         timers[i].mode = .paused
+        timers[i].endAt = nil
+        Notifications.cancel(id: timers[i].id)
+        save()
+    }
+
+    /// `running/paused → done`, force-completes via the drag-down gesture.
+    func complete(_ i: Int) {
+        guard timers.indices.contains(i),
+              timers[i].mode == .running || timers[i].mode == .paused else { return }
+        timers[i].mode = .done
+        timers[i].remainingSeconds = 0
         timers[i].endAt = nil
         Notifications.cancel(id: timers[i].id)
         save()

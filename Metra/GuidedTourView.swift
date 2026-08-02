@@ -3,7 +3,7 @@
 //  Metra
 //
 //  A step-by-step gesture tour, opened from the "?" button in the fixed
-//  bottom bar. Tap anywhere to advance; the last step dismisses.
+//  bottom bar. Tap anywhere or swipe left/right to navigate.
 //
 
 import SwiftUI
@@ -11,6 +11,7 @@ import SwiftUI
 struct GuidedTourView: View {
     let onDismiss: () -> Void
     @State private var step = 0
+    @GestureState private var cardDragX: CGFloat = 0
 
     private struct TourStep {
         let tag: String
@@ -33,6 +34,11 @@ struct GuidedTourView: View {
             tag: "PAUSE",
             title: "Tap to pause",
             body: "Tap the field to pause. Tap it again to keep going."
+        ),
+        TourStep(
+            tag: "COMPLETE",
+            title: "Slide down to complete",
+            body: "Drag the running pill toward the bottom and let go when it snaps into place."
         ),
         TourStep(
             tag: "RESET",
@@ -98,11 +104,29 @@ struct GuidedTourView: View {
             }
             .padding(24)
             .background(Field.appBackground, in: RoundedRectangle(cornerRadius: 24))
+            .offset(x: cardDragX * 0.18)
+            .gesture(cardSwipeGesture)
             .padding(.horizontal, 28)
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: advance)
         .transition(.opacity)
+    }
+
+    private var cardSwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 18)
+            .updating($cardDragX) { value, state, _ in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                state = value.translation.width
+            }
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                if value.translation.width < -44 {
+                    advance()
+                } else if value.translation.width > 44 {
+                    retreat()
+                }
+            }
     }
 
     private func advance() {
@@ -111,6 +135,11 @@ struct GuidedTourView: View {
         } else {
             withAnimation(.easeInOut(duration: 0.2)) { step += 1 }
         }
+    }
+
+    private func retreat() {
+        guard step > 0 else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { step -= 1 }
     }
 }
 

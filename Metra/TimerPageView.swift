@@ -37,6 +37,11 @@ struct TimerPageView: View {
     @State private var completionResetInProgress = false
     @State private var swallowedCompletionResetGesture = false
 
+    // Drag-down-to-complete (mirror of slide-to-start).
+    @State private var pushFraction: Double = 0
+    @State private var pushing = false
+    @State private var pushStartFraction: Double = 0
+
     // Per-touch bookkeeping.
     @State private var gestureStart: CGPoint? = nil
     @State private var gestureStartTime: Date = .now
@@ -79,8 +84,13 @@ struct TimerPageView: View {
             handleModeChange(mode)
         }
         .onChange(of: currentPage) { _, page in
-            // Paging away abandons a half-done delete.
+            // Paging away abandons a half-done delete or push.
             if page != index, deleteArmed || deleteReveal > 0 { disarmDelete() }
+            if page != index, pushing {
+                pushing = false
+                pushFraction = 0
+                store.start(index)
+            }
         }
     }
 
@@ -182,7 +192,8 @@ struct TimerPageView: View {
             let height = geo.size.height
             let fieldWidth = geo.size.width
             let fieldFrame = geo.frame(in: .global)
-            let fraction = timerFraction(timer, pullFraction: pulling ? pullFraction : 0)
+            let baseFraction = timerFraction(timer, pullFraction: pulling ? pullFraction : 0)
+            let fraction = pushing ? pushStartFraction * (1 - pushFraction) : baseFraction
             let top = pillTopOffset(fraction: fraction, height: height)
 
             ZStack {
@@ -368,6 +379,11 @@ struct TimerPageView: View {
     }
 
     private var pillAnimation: Animation {
+        if pushing {
+            return pushFraction >= 1
+                ? .spring(response: 0.35, dampingFraction: 0.7)
+                : .interactiveSpring(response: 0.15, dampingFraction: 0.9)
+        }
         if timer.mode == .running {
             return .linear(duration: 0.2)
         }
@@ -404,6 +420,9 @@ struct TimerPageView: View {
 
     private var hintText: String {
         // Transient gesture feedback always shows.
+        if pushing {
+            return pushFraction >= 1 ? "release to complete" : "drag to the bottom to complete"
+        }
         if pulling {
             if timer.totalSeconds == 0 { return "tap the pill first to add time" }
             return pullFraction > 0.45 ? "release to start" : "slide to the top to start"
@@ -494,6 +513,8 @@ struct TimerPageView: View {
                     deleteReveal = min(1, Double(-dy) / 130)
                 } else if target == .pill, timer.mode == .set, dy < 0 {
                     applyPillDrag(dy: dy, height: height)
+                } else if target == .pill, (timer.mode == .running || pushing), dy > 0 {
+                    applyRunningPillPush(dy: dy, height: height)
                 } else {
                     if pulling { pulling = false; pullFraction = 0 }
                     applyVerticalPreview(dy: dy)
@@ -558,6 +579,18 @@ struct TimerPageView: View {
                     return
                 }
 
+                if endedTarget == .pill, pushing {
+                    let committed = pushFraction
+                    pushing = false
+                    pushFraction = 0
+                    if committed >= 1 {
+                        commitComplete()
+                    } else {
+                        store.start(index)
+                    }
+                    return
+                }
+
                 if endedTarget == .pill, pulling {
                     let committed = pullFraction
                     let shouldStart = timer.totalSeconds > 0 && committed > 0.45
@@ -611,6 +644,37 @@ struct TimerPageView: View {
         }
     }
 
+    /// Drag the running pill downward to complete — mirror of applyPillDrag.
+    /// Pauses immediately on first call; snaps magnetically at 50% of the
+    /// remaining distance to the floor; springs back if released un-snapped.
+    private func applyRunningPillPush(dy: CGFloat, height: CGFloat) {
+        if !pushing {
+            pushStartFraction = timerFraction(timer, pullFraction: 0)
+            pushing = true
+            if timer.mode == .running { store.pause(index) }
+        }
+        let travel = max(0, dy)
+        let pillY = pillTopOffset(fraction: pushStartFraction, height: height)
+        let floorY = pillTopOffset(fraction: 0, height: height)
+        let remainingDistance = max(1, floorY - pillY)
+        let raw = Double(travel / remainingDistance)
+
+        let wasSnapped = pushFraction >= 1
+        if raw > 0.5 || (wasSnapped && raw > 0.4) {
+            if !wasSnapped {
+                pushFraction = 1
+                Haptics.impact(.medium)
+            }
+        } else {
+            pushFraction = min(1, raw)
+        }
+    }
+
+    private func commitComplete() {
+        store.complete(index)
+        Haptics.success()
+    }
+
     /// Vertical drag preview for the field. Swiping down does nothing;
     /// starting is the pill's job — the field only lifts to resume/re-run.
     private func applyVerticalPreview(dy: CGFloat) {
@@ -621,8 +685,15 @@ struct TimerPageView: View {
     }
 
     private func hitTestPill(_ point: CGPoint, fieldWidth: CGFloat, height: CGFloat) -> Bool {
-        guard timer.mode == .set || timer.mode == .done else { return false }
-        let top = pillTopOffset(fraction: 0, height: height) // pill rests on the floor while setting
+        let top: CGFloat
+        switch timer.mode {
+        case .set, .done:
+            top = pillTopOffset(fraction: 0, height: height)
+        case .running:
+            top = pillTopOffset(fraction: timerFraction(timer, pullFraction: 0), height: height)
+        default:
+            return false
+        }
         let inX = abs(point.x - fieldWidth / 2) < 100
         let inY = point.y > top - 14 && point.y < top + 90
         return inX && inY
