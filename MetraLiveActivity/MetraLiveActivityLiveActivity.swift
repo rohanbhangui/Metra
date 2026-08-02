@@ -49,16 +49,18 @@ struct MetraLiveActivityLiveActivity: Widget {
                 EmptyView()
             } compactTrailing: {
                 timerText(context.state)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(WidgetFont.timer(13))
                     .monospacedDigit()
+                    .tracking(WidgetFont.timerTracking(for: 13))
                     .minimumScaleFactor(0.75)
                     .multilineTextAlignment(.center)
                     .frame(width: 52, alignment: .center)
                     .offset(y: 1)
             } minimal: {
                 timerText(context.state)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(WidgetFont.timer(11))
                     .monospacedDigit()
+                    .tracking(WidgetFont.timerTracking(for: 11))
                     .multilineTextAlignment(.center)
                     .offset(y: 1)
             }
@@ -83,8 +85,9 @@ struct MetraLiveActivityLiveActivity: Widget {
     private func islandTimerLabel(_ state: MetraLiveActivityAttributes.ContentState) -> some View {
         VStack(alignment: .trailing, spacing: 1) {
             timerText(state)
-                .font(.system(size: 28, weight: .medium, design: .rounded))
+                .font(WidgetFont.timer(28))
                 .monospacedDigit()
+                .tracking(WidgetFont.timerTracking(for: 28))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.68)
@@ -136,8 +139,9 @@ struct MetraLiveActivityView: View {
                     .truncationMode(.tail)
 
                 timerText
-                    .font(.system(size: 36, weight: .medium, design: .rounded))
+                    .font(WidgetFont.timer(36))
                     .monospacedDigit()
+                    .tracking(WidgetFont.timerTracking(for: 36))
                     .foregroundStyle(primaryText)
                     .minimumScaleFactor(0.65)
             }

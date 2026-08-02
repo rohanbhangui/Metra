@@ -145,15 +145,17 @@ struct MetraLiveActivityEntryView: View {
     private func timeView(_ timer: SharedTimerSnapshot) -> some View {
         if timer.mode == "running", let endAt = timer.endAt {
             Text(timerInterval: Date()...endAt, countsDown: true)
-                .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
+                .font(WidgetFont.timer(family == .systemSmall ? 32 : 42))
                 .monospacedDigit()
+                .tracking(WidgetFont.timerTracking(for: family == .systemSmall ? 32 : 42))
                 .foregroundStyle(primaryText)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
         } else {
             Text(timeText(timer.activeRemainingSeconds))
-                .font(.system(size: family == .systemSmall ? 32 : 42, weight: .medium, design: .rounded))
+                .font(WidgetFont.timer(family == .systemSmall ? 32 : 42))
                 .monospacedDigit()
+                .tracking(WidgetFont.timerTracking(for: family == .systemSmall ? 32 : 42))
                 .foregroundStyle(primaryText)
                 .minimumScaleFactor(0.55)
                 .lineLimit(1)
@@ -193,10 +195,10 @@ struct MetraLiveActivityEntryView: View {
                 .foregroundStyle(secondaryText)
             Spacer(minLength: 0)
             Text("No active timer")
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .font(WidgetFont.sans(22, .semibold))
                 .foregroundStyle(primaryText)
             Text("Start one in the app.")
-                .font(.system(size: 13, weight: .medium))
+                .font(WidgetFont.sans(13, .medium))
                 .foregroundStyle(secondaryText)
         }
         .padding(.horizontal, family == .systemSmall ? 14 : 24)

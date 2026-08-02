@@ -18,6 +18,13 @@ import UIKit
 /// Drop `Manrope-VariableFont_wght.ttf` anywhere inside the Metra folder and
 /// it registers at launch — `.weight()` resolves against the variable axes.
 enum AppFont {
+    static let pillTimerSize: CGFloat = 46
+    static let pillTimerTracking: CGFloat = -1.4
+
+    static var pillTimer: Font {
+        sans(pillTimerSize, .medium)
+    }
+
     /// Lazily registers every bundled font exactly once, first time any view
     /// asks for a font — so previews work without going through MetraApp.
     static let hasManrope: Bool = {

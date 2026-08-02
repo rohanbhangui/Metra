@@ -118,24 +118,28 @@ final class TimerStore {
 
     /// Recompute remaining time for running timers from their `endAt`.
     func tick(fireHaptics: Bool = true) {
-        var changed = false
         var completed = false
+        let now = Date()
+
         for i in timers.indices where timers[i].mode == .running {
             guard let end = timers[i].endAt else { continue }
-            let remaining = max(0, Int(end.timeIntervalSinceNow.rounded()))
+            let remaining = displayedRemainingSeconds(until: end, now: now)
             if remaining != timers[i].remainingSeconds {
                 timers[i].remainingSeconds = remaining
-                changed = true
             }
             if remaining == 0 {
                 timers[i].mode = .done
                 timers[i].endAt = nil
-                changed = true
                 completed = true
                 if fireHaptics { Haptics.success() }
             }
         }
-        if changed { save(syncLiveActivity: completed) }
+
+        if completed { save(syncLiveActivity: true) }
+    }
+
+    private func displayedRemainingSeconds(until end: Date, now: Date = Date()) -> Int {
+        max(0, Int(ceil(end.timeIntervalSince(now))))
     }
 
     // MARK: - Transitions
@@ -164,7 +168,7 @@ final class TimerStore {
     func pause(_ i: Int) {
         guard timers.indices.contains(i), timers[i].mode == .running else { return }
         if let end = timers[i].endAt {
-            timers[i].remainingSeconds = max(0, Int(end.timeIntervalSinceNow.rounded()))
+            timers[i].remainingSeconds = displayedRemainingSeconds(until: end)
         }
         timers[i].mode = .paused
         timers[i].endAt = nil

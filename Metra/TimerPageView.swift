@@ -311,9 +311,9 @@ struct TimerPageView: View {
                     .scaleEffect(timeEntryExpanded ? 1 : 0.96)
             }
         }
-        .font(AppFont.sans(46, .medium))
+        .font(AppFont.pillTimer)
         .monospacedDigit()
-        .tracking(-1.4)
+        .tracking(AppFont.pillTimerTracking)
         .padding(.horizontal, 26)
         .frame(width: timeEntryExpanded ? 238 : 190, height: 92)
         .clipped()
