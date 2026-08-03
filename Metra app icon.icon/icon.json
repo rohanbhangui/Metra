@@ -1,22 +1,120 @@
 {
-  "fill" : {
-    "automatic-gradient" : "extended-srgb:0.00000,0.53333,1.00000,1.00000"
-  },
+  "fill-specializations" : [
+    {
+      "value" : {
+        "linear-gradient" : [
+          "extended-gray:1.00000,1.00000",
+          "display-p3:0.89954,0.89791,0.89988,1.00000"
+        ],
+        "orientation" : {
+          "start" : {
+            "x" : 0.5,
+            "y" : 0
+          },
+          "stop" : {
+            "x" : 0.5,
+            "y" : 0.7
+          }
+        }
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "linear-gradient" : [
+          "display-p3:0.33719,0.30683,0.29939,1.00000",
+          "display-p3:0.16639,0.13477,0.12702,1.00000"
+        ],
+        "orientation" : {
+          "start" : {
+            "x" : 0.5,
+            "y" : 0
+          },
+          "stop" : {
+            "x" : 0.5,
+            "y" : 0.7
+          }
+        }
+      }
+    }
+  ],
   "groups" : [
     {
+      "blur-material" : null,
       "layers" : [
         {
-          "glass" : true,
+          "fill-specializations" : [
+            {
+              "value" : {
+                "linear-gradient" : [
+                  "display-p3:0.92120,0.59249,0.43073,1.00000",
+                  "display-p3:0.94451,0.70684,0.55188,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.8556043431323701,
+                    "y" : 0.8255946221192858
+                  },
+                  "stop" : {
+                    "x" : 0.5,
+                    "y" : 0.3
+                  }
+                }
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "linear-gradient" : [
+                  "display-p3:0.92120,0.59249,0.43073,1.00000",
+                  "display-p3:0.94451,0.70684,0.55188,1.00000"
+                ],
+                "orientation" : {
+                  "start" : {
+                    "x" : 0.8747041604384654,
+                    "y" : 0.9131530371720955
+                  },
+                  "stop" : {
+                    "x" : 0.5,
+                    "y" : 0.24050729726178155
+                  }
+                }
+              }
+            }
+          ],
+          "glass" : false,
           "hidden" : false,
+          "image-name" : "Vector-mark.svg",
+          "name" : "Vector-mark",
+          "position" : {
+            "scale" : 2.23,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "glass" : false,
+          "hidden" : true,
           "image-name" : "Metra-app-1024.png",
-          "name" : "Metra-app-1024"
+          "name" : "Metra-app-1024",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
         }
       ],
+      "lighting" : "individual",
       "name" : "Group",
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
       },
+      "specular" : true,
       "translucency" : {
         "enabled" : true,
         "value" : 0.5
