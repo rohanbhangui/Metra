@@ -6,6 +6,7 @@
 //  state transitions described in the design handoff.
 //
 
+import AudioToolbox
 import SwiftUI
 import UserNotifications
 #if canImport(UIKit)
@@ -146,7 +147,10 @@ final class TimerStore {
                 timers[i].mode = .done
                 timers[i].endAt = nil
                 completed = true
-                if fireHaptics { Haptics.success() }
+                if fireHaptics {
+                    Sounds.playCompletion()
+                    if CompletionSound.hapticsEnabled { Haptics.buzzerSequence() }
+                }
             }
         }
 
@@ -308,9 +312,20 @@ enum Haptics {
     static func success() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
+
+    static func buzzerSequence() {
+        impact(.rigid)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            impact(.rigid)
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            impact(.rigid)
+        }
+    }
 #else
     static func impact(_ style: Style = .medium) {}
     static func success() {}
+    static func buzzerSequence() {}
 #endif
 }
 
@@ -334,5 +349,60 @@ enum Notifications {
 
     static func cancel(id: UUID) {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id.uuidString])
+    }
+}
+
+// MARK: - Completion Sound
+
+enum CompletionSound: String, CaseIterable, Identifiable {
+    case system   // default system alert sound
+    case chime    // Calypso notification tone
+    case fanfare  // Fanfare notification tone
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system:  return "Default"
+        case .chime:   return "Chime"
+        case .fanfare: return "Fanfare"
+        }
+    }
+
+    fileprivate var systemSoundID: SystemSoundID {
+        switch self {
+        case .system:  return 1007
+        case .chime:   return 1022
+        case .fanfare: return 1025
+        }
+    }
+
+    static let storageKey = "metra.completionSound"
+    static let soundEnabledKey = "metra.soundEnabled"
+    static let hapticsKey = "metra.completionHaptics"
+
+    static var current: CompletionSound {
+        let raw = UserDefaults.standard.string(forKey: storageKey) ?? ""
+        return CompletionSound(rawValue: raw) ?? .system
+    }
+
+    // Defaults to false — sound is opt-in.
+    static var soundEnabled: Bool {
+        UserDefaults.standard.bool(forKey: soundEnabledKey)
+    }
+
+    // Defaults to true — preserves existing behaviour before the toggle existed.
+    static var hapticsEnabled: Bool {
+        guard UserDefaults.standard.object(forKey: hapticsKey) != nil else { return true }
+        return UserDefaults.standard.bool(forKey: hapticsKey)
+    }
+}
+
+// MARK: - Audio
+
+enum Sounds {
+    static func playCompletion() {
+        guard CompletionSound.soundEnabled else { return }
+        AudioServicesPlaySystemSound(CompletionSound.current.systemSoundID)
     }
 }

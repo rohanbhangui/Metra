@@ -33,6 +33,9 @@ enum MetraAppearance: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @Binding var appearanceRaw: String
     @AppStorage(AppBlocking.enabledKey, store: UserDefaults(suiteName: "group.com.plaendesignco.Metra")) private var blocksAppsWhenActive = false
+    @AppStorage(CompletionSound.storageKey) private var completionSoundRaw: String = CompletionSound.system.rawValue
+    @AppStorage(CompletionSound.soundEnabledKey) private var soundEnabled: Bool = false
+    @AppStorage(CompletionSound.hapticsKey) private var completionHaptics: Bool = true
     @Environment(\.dismiss) private var dismiss
     @State private var activitySelection = AppBlocking.selection
     @State private var showsActivityPicker = false
@@ -48,6 +51,25 @@ struct SettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+
+                Section("Sounds & Haptics") {
+                    Toggle("Completion Sound", isOn: $soundEnabled)
+                        .onChange(of: soundEnabled) { _, enabled in
+                            if enabled { Sounds.playCompletion() }
+                        }
+                    if soundEnabled {
+                        Picker("Sound", selection: $completionSoundRaw) {
+                            ForEach(CompletionSound.allCases) { sound in
+                                Text(sound.label).tag(sound.rawValue)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .onChange(of: completionSoundRaw) { _, _ in
+                            Sounds.playCompletion()
+                        }
+                    }
+                    Toggle("Haptic Feedback", isOn: $completionHaptics)
                 }
 
                 Section("App Blocking") {
