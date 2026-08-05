@@ -94,7 +94,7 @@ struct GuidedTourView: View {
                     Button(action: advance) {
                         Text(isLast ? "done" : "next")
                             .font(AppFont.sans(13, .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Field.appBackground)
                             .padding(.vertical, 8)
                             .padding(.horizontal, 18)
                             .background(Field.ink, in: Capsule())
