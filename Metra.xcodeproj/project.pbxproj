@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		46095F1C3023F3A600BC0ECC /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46095F1B3023F3A600BC0ECC /* SplashView.swift */; };
 		460EE572301B119900E62E87 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 460EE571301B119900E62E87 /* WidgetKit.framework */; };
 		460EE574301B119900E62E87 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 460EE573301B119900E62E87 /* SwiftUI.framework */; };
 		460EE585301B119C00E62E87 /* MetraLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 460EE56F301B119900E62E87 /* MetraLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -38,6 +39,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		46095F1B3023F3A600BC0ECC /* SplashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
 		460EE54E301AD1F800E62E87 /* Metra - Pomodoro Timer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Metra - Pomodoro Timer.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		460EE56F301B119900E62E87 /* MetraLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MetraLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		460EE571301B119900E62E87 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
@@ -111,6 +113,7 @@
 				460EE570301B119900E62E87 /* Frameworks */,
 				460EE54F301AD1F800E62E87 /* Products */,
 				460EE591301BA96500E62E87 /* MetraTimerIntents.swift */,
+				46095F1B3023F3A600BC0ECC /* SplashView.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -242,6 +245,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				460EE592301BA96500E62E87 /* MetraTimerIntents.swift in Sources */,
+				46095F1C3023F3A600BC0ECC /* SplashView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -388,7 +392,7 @@
 				CODE_SIGN_ENTITLEMENTS = Metra/Metra.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 8WUVQZGUXG;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -441,7 +445,7 @@
 				CODE_SIGN_ENTITLEMENTS = Metra/Metra.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 8WUVQZGUXG;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -492,7 +496,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = MetraLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 8WUVQZGUXG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MetraLiveActivity/Info.plist;
@@ -525,7 +529,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = MetraLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 8WUVQZGUXG;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MetraLiveActivity/Info.plist;

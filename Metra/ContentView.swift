@@ -17,6 +17,9 @@ struct ContentView: View {
     @State private var dragX: CGFloat = 0
     @State private var showTour = false
     @State private var showSettings = false
+    @State private var showSplash = true
+    @State private var showOnboarding = false
+    @AppStorage("metra.hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("metra.appearance", store: UserDefaults(suiteName: "group.com.plaendesignco.Metra")) private var appearanceRaw = MetraAppearance.light.rawValue
     @Environment(\.scenePhase) private var scenePhase
 
@@ -64,6 +67,25 @@ struct ContentView: View {
                 if showTour {
                     GuidedTourView {
                         withAnimation(.easeInOut(duration: 0.2)) { showTour = false }
+                    }
+                }
+
+                if showOnboarding {
+                    GuidedTourView {
+                        withAnimation(.easeInOut(duration: 0.2)) { showOnboarding = false }
+                    }
+                }
+
+                if showSplash {
+                    SplashView {
+                        showSplash = false
+                        if !hasCompletedOnboarding {
+                            hasCompletedOnboarding = true
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 400_000_000)
+                                withAnimation(.easeInOut(duration: 0.2)) { showOnboarding = true }
+                            }
+                        }
                     }
                 }
             }

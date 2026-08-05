@@ -36,6 +36,7 @@ struct SettingsView: View {
     @AppStorage(CompletionSound.storageKey) private var completionSoundRaw: String = CompletionSound.system.rawValue
     @AppStorage(CompletionSound.soundEnabledKey) private var soundEnabled: Bool = false
     @AppStorage(CompletionSound.hapticsKey) private var completionHaptics: Bool = true
+    @AppStorage("metra.breakDuration") private var breakDuration: Int = 5
     @Environment(\.dismiss) private var dismiss
     @State private var activitySelection = AppBlocking.selection
     @State private var showsActivityPicker = false
@@ -49,6 +50,14 @@ struct SettingsView: View {
                         ForEach(MetraAppearance.allCases) { appearance in
                             Text(appearance.label).tag(appearance.rawValue)
                         }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                Section("Break Time") {
+                    Picker("Break Duration", selection: $breakDuration) {
+                        Text("5 min").tag(5)
+                        Text("10 min").tag(10)
                     }
                     .pickerStyle(.segmented)
                 }

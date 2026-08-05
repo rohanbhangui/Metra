@@ -61,6 +61,8 @@ struct TimerPageView: View {
     @State private var holdTask: Task<Void, Never>? = nil
     @FocusState private var timeEntryFocused: Bool
 
+    @AppStorage("metra.breakDuration") private var breakDuration: Int = 5
+
     /// Deleting a page can leave this view alive for a beat with a stale
     /// index while SwiftUI tears it down — fall back to a placeholder
     /// instead of crashing on an out-of-range subscript.
@@ -290,10 +292,10 @@ struct TimerPageView: View {
             withAnimation(.easeInOut(duration: 0.28)) {
                 doneOpacity = 0
             }
-            store.startBreak(index, minutes: 5)
+            store.startBreak(index, minutes: breakDuration)
             Haptics.impact(.medium)
         } label: {
-            Text("+5 MIN BREAK")
+            Text("+\(breakDuration) MIN BREAK")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .tracking(1.1)
                 .foregroundStyle(.white)
@@ -306,7 +308,7 @@ struct TimerPageView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Start 5 minute break")
+        .accessibilityLabel("Start \(breakDuration) minute break")
     }
 
     private var pill: some View {
